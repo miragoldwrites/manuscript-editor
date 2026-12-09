@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="vscode">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manuscript Editor</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25' r='75%25'%3E%3Cstop offset='0' stop-color='%23d2a8ff'/%3E%3Cstop offset='1' stop-color='%238250df'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand" id="homeLink" title="All projects"><span class="ember">◆</span> Manuscript <b>Editor</b></div>
+  <div class="proj-name" id="projName"></div>
+  <div class="top-actions">
+    <button class="ghost" id="btnBible" hidden>Story bible</button>
+    <button class="ghost" id="btnReimport" hidden title="Bring in a revised manuscript">Update from file</button>
+    <div class="dropdown" id="exportWrap" hidden>
+      <button class="ghost" id="btnExport">Export ▾</button>
+      <div class="menu" id="exportMenu">
+        <a data-fmt="docx">Manuscript (.docx)</a>
+        <a data-fmt="md">Markdown (.md)</a>
+        <a data-fmt="txt">Plain text (.txt)</a>
+      </div>
+    </div>
+    <button class="ghost" id="btnSettings">Settings</button>
+    <button class="ghost" id="btnTheme" title="Switch light / dark">Theme</button>
+  </div>
+</header>
+
+<!-- HOME -->
+<main id="viewHome" class="view">
+  <section class="home-grid">
+    <div class="card import-card">
+      <h2>Import a manuscript</h2>
+      <p class="muted">.docx, .txt or .md. Chapters are detected from headings like “Chapter 1”, “CHAPTER ONE”, “Prologue”, Word heading styles or Markdown headings. You can check and fix every split before anything is created.</p>
+      <label class="drop" id="drop">
+        <input type="file" id="fileInput" accept=".docx,.txt,.md,.markdown,.text" hidden>
+        <span class="drop-big">Drop a file here</span>
+        <span class="muted">or click to choose</span>
+      </label>
+      <div class="row gap">
+        <label class="inline">Split by
+          <select id="splitMode">
+            <option value="auto">Chapter headings (auto)</option>
+            <option value="length">Length</option>
+          </select>
+        </label>
+        <label class="inline" id="targetWrap" hidden>about
+          <input type="number" id="targetWords" value="3000" min="500" step="250" style="width:90px"> words
+        </label>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>Projects</h2><button class="ghost small" id="btnNewEmpty">+ Start an empty book</button></div>
+      <div id="projectList" class="project-list"></div>
+      <p class="muted small" id="dataLoc" style="margin-top:14px"></p>
+    </div>
+  </section>
+</main>
+
+<!-- SPLIT REVIEW -->
+<main id="viewSplit" class="view" hidden>
+  <div class="split-head">
+    <div>
+      <h2>Check the chapter splits</h2>
+      <p class="muted" id="splitSummary"></p>
+    </div>
+    <div class="row gap">
+      <label class="inline">Project name <input id="newProjName" style="width:260px"></label>
+      <button class="ghost" id="btnCancelSplit">Cancel</button>
+      <button class="primary" id="btnCreateProject">Create project</button>
+    </div>
+  </div>
+  <div id="splitList" class="split-list"></div>
+</main>
+
+<!-- WORKSPACE -->
+<main id="viewWork" class="view work" hidden>
+  <aside class="sidebar">
+    <div class="side-head">
+      <span>Chapters</span>
+      <span class="muted small" id="totalWords"></span>
+    </div>
+    <div id="chapterList" class="chapter-list"></div>
+    <div class="side-add"><button class="ghost small wide" id="btnAddEnd">+ Add chapter at the end</button></div>
+    <div class="side-foot">
+      <button class="ghost wide" id="btnBatch">Run a pass on many chapters…</button>
+      <button class="ghost wide" id="btnSummAll">Summarize all chapters</button>
+    </div>
+  </aside>
+
+  <section class="center">
+    <div class="chap-head">
+      <input id="chTitle" class="title-input" placeholder="Chapter title">
+      <input id="chPov" class="pov-input" placeholder="POV">
+      <span class="muted small" id="chWords"></span>
+      <div class="spacer"></div>
+      <span class="save-state small" id="saveState"></span>
+      <div class="dropdown">
+        <button class="ghost small" id="btnChapMenu">Chapter ▾</button>
+        <div class="menu right" id="chapMenu">
+          <a id="mSplit">Split at cursor</a>
+          <a id="mMerge">Merge with next chapter</a>
+          <a id="mAddBefore">Add chapter before…</a>
+          <a id="mAdd">Add chapter after…</a>
+          <a id="mUp">Move up</a>
+          <a id="mDown">Move down</a>
+          <a id="mDelete" class="danger">Delete chapter</a>
+        </div>
+      </div>
+    </div>
+
+    <div id="editorWrap" class="editor-wrap">
+      <textarea id="editor" spellcheck="true"></textarea>
+    </div>
+
+    <div id="reviewWrap" class="review-wrap" hidden>
+      <div class="review-bar">
+        <div>
+          <b id="revLabel"></b> <span class="muted small" id="revMeta"></span>
+          <div class="small flags" id="revFlags" hidden></div>
+          <div class="warn small" id="revStale" hidden>The chapter was edited after these suggestions were made. Discard and run again.</div>
+        </div>
+        <div class="row gap">
+          <button class="ghost small" id="revAllOn">Select all</button>
+          <button class="ghost small" id="revAllOff">Select none</button>
+          <button class="ghost small danger" id="revDiscard">Discard</button>
+          <button class="primary small" id="revApply">Apply selected</button>
+        </div>
+      </div>
+      <div id="diff" class="diff"></div>
+    </div>
+  </section>
+
+  <aside class="tools">
+    <nav class="tabs" id="tabs">
+      <button data-tab="edit" class="on">Edit</button>
+      <button data-tab="steam">Steam</button>
+      <button data-tab="notes">Notes</button>
+      <button data-tab="summary">Summary</button>
+      <button data-tab="history">History</button>
+    </nav>
+
+    <div class="tab" data-pane="edit">
+      <label>Pass
+        <select id="passSel"></select>
+      </label>
+      <div class="saved-row" data-kind="edit" data-target="#customInstr">
+        <select class="saved-sel"><option value="">Saved prompts…</option></select>
+        <button class="ghost small" data-save-prompt title="Save what's in the box below">Save</button>
+        <button class="ghost small danger" data-del-prompt title="Delete the selected saved prompt">Delete</button>
+      </div>
+      <label>Your instructions <span class="muted small" id="instrHint">(optional, added to this pass)</span>
+        <textarea id="customInstr" rows="5" placeholder="e.g. Tighten the banter in the sleigh scene. Keep Kas's old-fashioned speech. Don't touch the last page."></textarea>
+      </label>
+      <div class="model-line small" id="editModel"></div>
+      <button class="primary wide" id="btnRunEdit">Run on this chapter</button>
+      <p class="muted small">Rewrites come back as suggestions you accept or reject paragraph by paragraph, and your current text is saved to History before any change is applied. Developmental notes go to the Notes tab.</p>
+      <div class="rec" id="recEdit"></div>
+    </div>
+
+    <div class="tab" data-pane="steam" hidden>
+      <div class="seg" id="steamMode">
+        <button data-mode="expand" class="on">Expand selection</button>
+        <button data-mode="insert">Insert at cursor</button>
+        <button data-mode="chapter">Whole chapter</button>
+      </div>
+      <div class="sel-info small" id="selInfo"></div>
+      <label>Heat <span class="heat-val" id="heatVal"></span>
+        <input type="range" id="heat" min="1" max="5" step="1" value="4">
+      </label>
+      <div class="muted small" id="heatDesc"></div>
+      <div class="saved-row" data-kind="steam" data-target="#steamDir">
+        <select class="saved-sel"><option value="">Saved prompts…</option></select>
+        <button class="ghost small" data-save-prompt title="Save what's in the box below">Save</button>
+        <button class="ghost small danger" data-del-prompt title="Delete the selected saved prompt">Delete</button>
+      </div>
+      <label>Direction <span class="muted small">(optional)</span>
+        <textarea id="steamDir" rows="4" placeholder="e.g. Slow burn against the bike in the garage. He makes her ask for it. Keep his possessive streak."></textarea>
+      </label>
+      <label>Length <span class="muted small">(words, optional)</span>
+        <input type="number" id="steamWords" min="0" step="100" placeholder="e.g. 1200">
+      </label>
+      <div class="model-line small" id="steamModel"></div>
+      <button class="primary wide ember-btn" id="btnRunSteam">Add steam</button>
+      <p class="muted small">Hosted APIs usually refuse or tone down explicit scenes. Route Steam to a local model (LM Studio or Ollama) in Settings.</p>
+      <div class="rec" id="recSteam"></div>
+    </div>
+
+    <div class="tab" data-pane="notes" hidden>
+      <div id="notesList"></div>
+    </div>
+
+    <div class="tab" data-pane="summary" hidden>
+      <p class="muted small">Each chapter's summary is sent with the next chapter's passes so the model keeps continuity.</p>
+      <textarea id="summaryText" rows="10"></textarea>
+      <div class="row gap">
+        <button class="ghost" id="btnSaveSummary">Save</button>
+        <button class="primary" id="btnGenSummary">Generate</button>
+      </div>
+      <div class="model-line small" id="summModel"></div>
+    </div>
+
+    <div class="tab" data-pane="history" hidden>
+      <p class="muted small">A snapshot is saved before every change. The original import is always kept.</p>
+      <div id="versionList"></div>
+    </div>
+  </aside>
+</main>
+
+<!-- Streaming panel -->
+<div class="stream" id="stream" hidden>
+  <div class="stream-head">
+    <b id="streamTitle">Working…</b>
+    <span class="muted small" id="streamMeta"></span>
+    <div class="spacer"></div>
+    <button class="ghost small danger" id="btnStop">Stop</button>
+  </div>
+  <div class="stream-body" id="streamBody"></div>
+</div>
+
+<!-- Modals -->
+<div class="modal" id="modalBible" hidden>
+  <div class="modal-card wide-card">
+    <div class="modal-head"><h2>Story bible</h2><button class="ghost icon" data-close>✕</button></div>
+    <p class="muted small">Sent with every pass so the model keeps voice, continuity and heat right for this book.</p>
+    <div class="grid2">
+      <label>Book title <input data-b="title"></label>
+      <label>Series <input data-b="series"></label>
+      <label>Genre <input data-b="genre" placeholder="Dark MC romance"></label>
+      <label>POV style <input data-b="pov_style" placeholder="Dual first person, alternating"></label>
+      <label>Tense <input data-b="tense" placeholder="Past"></label>
+      <label>Heat ceiling
+        <select data-b="heat_ceiling">
+          <option value="1">1 — Sweet (closed door)</option>
+          <option value="2">2 — Warm (fade to black)</option>
+          <option value="3">3 — Sensual</option>
+          <option value="4">4 — Steamy (open door)</option>
+          <option value="5">5 — Scorching</option>
+        </select>
+      </label>
+    </div>
+    <label>Characters <textarea data-b="characters" rows="5" placeholder="Name — role, look, voice, wants, wounds"></textarea></label>
+    <div class="grid2">
+      <label>Kinks and dynamics allowed <textarea data-b="allowed" rows="3"></textarea></label>
+      <label>Hard limits (never write) <textarea data-b="hard_limits" rows="3"></textarea></label>
+    </div>
+    <label>Voice and style rules <textarea data-b="style" rows="3" placeholder="No scene breaks inside chapters — use transitions. Short punchy sentences in his POV."></textarea></label>
+    <label>Other notes <textarea data-b="notes" rows="3"></textarea></label>
+    <div class="row gap end"><button class="primary" id="btnSaveBible">Save</button></div>
+  </div>
+</div>
+
+<div class="modal" id="modalSettings" hidden>
+  <div class="modal-card wide-card">
+    <div class="modal-head"><h2>Settings</h2><button class="ghost icon" data-close>✕</button></div>
+    <h3>Model routing</h3>
+    <p class="muted small">Choose which model handles each kind of job.</p>
+    <div id="routing"></div>
+    <h3>Providers</h3>
+    <p class="muted small">Keys are stored only on this computer, in <code>keys.json</code> in your data folder.</p>
+    <div id="providerList"></div>
+    <h3>Long chapters</h3>
+    <label class="inline">Scene-by-scene editing
+      <select id="chunkMode">
+        <option value="auto">Automatic: when a chapter won't fit the local model</option>
+        <option value="always">Always, for every model</option>
+        <option value="never">Never</option>
+      </select>
+    </label>
+    <p class="muted small">Scene by scene, the chapter is edited in parts of a few hundred words, each with the text around it for continuity, then joined back together. Smaller models keep your length, plot and ending far better this way. Automatic mode asks LM Studio how much context the model was loaded with.</p>
+    <h3>Local models</h3>
+    <label class="inline">Ollama context window (tokens) <input type="number" id="numCtx" step="1024" style="width:110px"></label>
+    <p class="muted small">Must fit the chapter going in and the rewrite coming out. 24,576 handles chapters up to about 5,000 words. In LM Studio, set the context length when you load the model.</p>
+    <h3>AI-isms to avoid</h3>
+    <textarea id="aiIsms" rows="6"></textarea>
+    <p class="muted small">One per line. Sent with every pass.</p>
+    <div class="row gap end"><button class="primary" id="btnSaveSettings">Save settings</button></div>
+  </div>
+</div>
+
+<div class="modal" id="modalBatch" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>Run a pass on many chapters</h2><button class="ghost icon" data-close>✕</button></div>
+    <label>Pass <select id="batchPass"></select></label>
+    <div id="batchEditOpts">
+    <div class="saved-row" data-kind="edit" data-target="#batchInstr" style="margin-top:10px">
+        <select class="saved-sel"><option value="">Saved prompts…</option></select>
+      </div>
+      <label>Your instructions <span class="muted small">(optional, used for every chapter)</span> <textarea id="batchInstr" rows="3"></textarea></label>
+    </div>
+    <div id="batchSteamOpts" hidden>
+      <label>Heat <span class="heat-val" id="batchHeatVal"></span>
+        <input type="range" id="batchHeat" min="1" max="5" step="1" value="4">
+      </label>
+      <div class="saved-row" data-kind="steam" data-target="#batchDir">
+        <select class="saved-sel"><option value="">Saved prompts…</option></select>
+      </div>
+      <label>Direction <span class="muted small">(used for every chapter)</span> <textarea id="batchDir" rows="3"></textarea></label>
+      <label class="inline" style="margin-top:8px">Make each chapter about <input type="number" id="batchGrow" value="30" min="0" max="200" step="5" style="width:70px"> % longer</label>
+    </div>
+    <p class="muted small" style="margin:10px 0 0">Chapters run one at a time, in book order. Each one starts only when the one before it is finished. Keep this browser tab open until the queue is done; you can review finished chapters while the rest run.</p>
+    <label class="check"><input type="checkbox" id="batchSkip" checked> Skip chapters that already have suggestions waiting</label>
+    <div class="batch-chapters" id="batchChapters"></div>
+    <div class="row gap"><a class="small link" id="batchAll">All</a><a class="small link" id="batchNone">None</a></div>
+    <div class="muted small" id="batchStatus"></div>
+    <div class="row gap end">
+      <button class="ghost" data-close>Close</button>
+      <button class="primary" id="btnBatchRun">Run</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modalSplitPara" hidden>
+  <div class="modal-card wide-card">
+    <div class="modal-head"><h2>Split this chapter</h2><button class="ghost icon" data-close>✕</button></div>
+    <p class="muted small">Click a line between paragraphs to start a new chapter there.</p>
+    <div id="splitParas" class="split-paras"></div>
+  </div>
+</div>
+
+<div class="modal" id="modalRead" hidden>
+  <div class="modal-card wide-card">
+    <div class="modal-head"><h2 id="readTitle"></h2><button class="ghost icon" data-close>✕</button></div>
+    <div id="readBody" class="split-paras" style="padding-right:8px"></div>
+  </div>
+</div>
+
+<div class="modal" id="modalNewBook" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>Start an empty book</h2><button class="ghost icon" data-close>✕</button></div>
+    <label>Book name <input id="newBookName" placeholder="The Lighthouse Keeper's Bargain"></label>
+    <div class="row gap end"><button class="ghost" data-close>Cancel</button><button class="primary" id="btnNewBookGo">Create</button></div>
+  </div>
+</div>
+
+<div class="modal" id="modalAdd" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>Add chapters</h2><button class="ghost icon" data-close>✕</button></div>
+    <p class="muted small" id="addWhere"></p>
+    <div class="seg" id="addMode">
+      <button data-mode="empty" class="on">Empty</button>
+      <button data-mode="paste">Paste text</button>
+      <button data-mode="file">From a file</button>
+    </div>
+    <div id="addSingle">
+      <div class="grid2">
+        <label>Title <input id="addTitle" placeholder="Chapter 14: Kas"></label>
+        <label>POV <input id="addPov" placeholder="Kas"></label>
+      </div>
+      <label id="addPasteWrap" hidden>Chapter text <textarea id="addText" rows="10" placeholder="Paste the chapter here."></textarea></label>
+    </div>
+    <div id="addFileWrap" hidden>
+      <label>File (.docx, .txt, .md) <input type="file" id="addFile" accept=".docx,.txt,.md,.markdown,.text"></label>
+      <label class="check"><input type="checkbox" id="addOneChapter"> The whole file is one chapter (don't look for chapter headings)</label>
+      <div class="muted small" id="addFileInfo"></div>
+    </div>
+    <div class="row gap end"><button class="ghost" data-close>Cancel</button><button class="primary" id="btnAddGo">Add</button></div>
+  </div>
+</div>
+
+<div class="modal" id="modalReimport" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>Update from a revised manuscript</h2><button class="ghost icon" data-close>✕</button></div>
+    <p class="muted small">Upload the new version of this book. Chapters are matched by title or chapter number. Matching chapters get the new text, chapters that are only in the file are added in place, and chapters that are only here are left alone. Everything you have now stays in History.</p>
+    <label>File (.docx, .txt, .md) <input type="file" id="reFile" accept=".docx,.txt,.md,.markdown,.text"></label>
+    <label class="check"><input type="radio" name="reMode" value="review" checked> Show changes as suggestions I review chapter by chapter (recommended)</label>
+    <label class="check"><input type="radio" name="reMode" value="apply"> Apply changes right away (old text saved to History)</label>
+    <div class="small" id="reReport"></div>
+    <div class="row gap end"><button class="ghost" data-close>Close</button><button class="primary" id="btnReGo">Update</button></div>
+  </div>
+</div>
+
+<div class="modal ask" id="modalAsk" hidden>
+  <div class="modal-card">
+    <p id="askMsg" style="margin:4px 0 10px"></p>
+    <input id="askInput" style="width:100%" hidden>
+    <div class="row gap end"><button class="ghost" data-ask-cancel>Cancel</button><button class="primary" id="askOk">OK</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

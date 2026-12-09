@@ -1,0 +1,7 @@
+# your manuscripts, keys and settings stay on your computer
+data/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.local-change.patch
