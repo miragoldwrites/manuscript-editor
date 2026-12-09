@@ -887,6 +887,13 @@ async def _no_stale_ui(request, call_next):
     return resp
 
 
+@app.get("/api/update-check")
+def update_check():
+    """Is a newer version on GitHub? (Cached for 6 hours; offline just means no banner.)"""
+    from . import updates
+    return updates.check()
+
+
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
