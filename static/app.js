@@ -971,7 +971,7 @@ function renderSettings() {
   }).join("");
   $("#providerList").innerHTML = `
     <div class="prov" id="localRow">
-      <div><div class="nm">Local server</div><span class="muted small">free, on this Mac</span></div>
+      <div><div class="nm">Local server</div><span class="muted small">free, on this computer</span></div>
       <div class="row gap" style="flex-wrap:nowrap"><select id="localPreset" style="width:170px">${presets}</select><input id="localUrl" value="${esc(s.local.base_url)}"></div>
       <button class="small" id="btnTestLocal">Test</button>
       <div class="status" id="localStatus"></div>

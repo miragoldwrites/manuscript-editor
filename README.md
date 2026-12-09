@@ -24,14 +24,14 @@ Made for working novelists, especially romance and fiction authors who write in 
 
 ## What you need
 
-- A **Mac** (it should also run on Linux; see "Running it by hand" below for Windows)
-- **Python 3.11 or newer.** Check by opening Terminal and typing `python3 --version`. If you don't have it, install it from [python.org](https://www.python.org/downloads/).
-- **Git** (recommended, so you get updates). Macs prompt you to install it the first time you type `git` in Terminal.
+- A **Mac** or a **Windows PC** (Linux works too, using the Mac steps)
+- **Python 3.11 or newer.** Check by opening Terminal (Mac) or Command Prompt (Windows) and typing `python3 --version` (Mac) or `py --version` (Windows). If you don't have it, install it from [python.org](https://www.python.org/downloads/). **On Windows, tick "Add python.exe to PATH" on the first screen of the installer.**
+- **Git** (recommended, so you get updates). Macs prompt you to install it the first time you type `git` in Terminal. On Windows, install it from [git-scm.com](https://git-scm.com/download/win) and accept the default options.
 - **A model**, either:
   - a free local one in [LM Studio](https://lmstudio.ai) or [Ollama](https://ollama.com) (nothing leaves your computer), or
   - an API key from a provider such as Google Gemini (has a free tier), Groq (free tier), NVIDIA (free developer tier), OpenRouter (some free models), Anthropic, OpenAI or xAI.
 
-## Install
+## Install on a Mac
 
 Open **Terminal** and paste these lines one at a time:
 
@@ -46,17 +46,36 @@ The first start sets itself up, which takes about a minute. Then the editor open
 
 **No Git?** Click the green **Code** button on this page → **Download ZIP**, unzip it, move the folder to Documents, rename it `manuscript-editor`, then open Terminal and run `cd ~/Documents/manuscript-editor` and `bash start.sh`. You won't get automatic updates this way. To update, download the ZIP again. Your work isn't stored in the app folder, so replacing the folder is safe.
 
+## Install on Windows
+
+Open **Command Prompt** (press the Windows key, type `cmd`, press Enter) and paste these lines one at a time:
+
+```bat
+cd %USERPROFILE%\Documents
+git clone https://github.com/miragoldwrites/manuscript-editor.git
+cd manuscript-editor
+start.bat
+```
+
+The first start sets itself up, which takes about a minute, then opens the app in your browser at **http://localhost:8790**. Leave the black Command Prompt window open while you work. Closing it stops the app.
+
+**No Git?** Click the green **Code** button on this page → **Download ZIP**, unzip it, move the folder to Documents, rename it `manuscript-editor`, and double-click **`start.bat`** inside it.
+
+If Windows shows "Windows protected your PC" the first time, click **More info → Run anyway**. You only have to do this once.
+
 ## Start it again later
 
-Double-click **`Manuscript Editor.command`** in the app folder. It checks for updates, then opens the editor.
+**Mac:** double-click **`Manuscript Editor.command`** in the app folder. It checks for updates, then opens the editor.
 
 The first time, macOS may say it can't verify the file. Right-click it → **Open** → **Open**. You only have to do this once.
 
+**Windows:** double-click **`start.bat`** in the app folder. It checks for updates, then opens the app.
+
 ## Restart after an update
 
-1. In the Terminal window, press **Ctrl+C**
-2. Run `bash start.sh`
-3. Refresh the browser tab (**Cmd+Shift+R**)
+1. In the Terminal (Mac) or Command Prompt (Windows) window, press **Ctrl+C** (on Windows, type `Y` and press Enter when it asks to terminate)
+2. Run `bash start.sh` (Mac) or `start.bat` (Windows)
+3. Refresh the browser tab (**Cmd+Shift+R** on Mac, **Ctrl+Shift+R** on Windows)
 
 ## First-time setup
 
@@ -125,7 +144,7 @@ You can start from a whole manuscript, or click **+ Start an empty book** on the
 - To store the data somewhere else, set `MANUSCRIPT_EDITOR_DATA=/path/to/folder` before running `start.sh`.
 - If you also use [Book & Royalty Tracker](https://github.com/miragoldwrites/book-and-royalty-tracker), it can copy the keys you set up here.
 
-## Running it by hand (Windows, or if start.sh doesn't suit you)
+## Running it by hand (if the launchers don't suit you)
 
 ```bash
 python -m venv .venv
