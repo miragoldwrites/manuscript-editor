@@ -1,6 +1,6 @@
 # Manuscript Editor
 
-**by Mira Gold's Writing Forge™**
+**by [Mira Gold's Writing Forge™](https://miragoldswritingforge.com)**
 
 A free, local editor for fiction manuscripts. Import a book, check where the chapters split, then run AI edit passes and steam passes chapter by chapter, using free local models or your own API keys. Every change comes back as a suggestion you accept or reject one paragraph at a time, and every version is kept.
 
@@ -163,7 +163,7 @@ Paid setup help and custom work are coming. **[Join the waitlist](https://docs.g
 
 ## How it was built
 
-Designed by **Mira Gold**, an author with 200+ published books and the founder of Mira Gold's Writing Forge™, to edit her own manuscripts. The editing passes come from how she edits; the code was written with AI.
+Designed by **Mira Gold**, an author with 200+ published books and the founder of [Mira Gold's Writing Forge™](https://miragoldswritingforge.com), to edit her own manuscripts. The editing passes come from how she edits; the code was written with AI.
 
 ## License
 
