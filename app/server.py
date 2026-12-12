@@ -806,8 +806,34 @@ async def generate(body: dict = Body(...)):
                     yield ev("log", "Editing scene by scene.")
 
             if not chunked:
+                if prov != "local":
+                    async for k, v in call(system, user, max_tokens):
+                        yield ev(k, v)
+                    yield ev("done")
+                    return
+                out = ""
                 async for k, v in call(system, user, max_tokens):
+                    if k == "chunk":
+                        out += v
                     yield ev(k, v)
+                if "[[TRUNCATED]]" in out or not clean_model_text(out):
+                    room = int(max_tokens or 4000) * 2
+                    if eff:
+                        room = min(room, max(1000, eff - _tok(system) - _tok(user) - 200))
+                    yield ev("log", f"The reply {'came back empty' if not clean_model_text(out) else 'ran out of room'}; "
+                                    f"trying again with more room ({room:,} tokens).")
+                    out = ""
+                    async for k, v in call(system, user, room):
+                        if k == "chunk":
+                            out += v
+                        elif k != "chunk":
+                            yield ev(k, v)
+                    if not clean_model_text(out):
+                        raise RuntimeError(EMPTY_LOCAL)
+                    if "[[TRUNCATED]]" in out:
+                        yield ev("log", "The reply still hit the output limit; its end may be cut. "
+                                        "Scene-by-scene mode (Settings → Long chapters) avoids this.")
+                    yield ev("final", clean_model_text(out))
                 yield ev("done")
                 return
 
@@ -831,10 +857,24 @@ async def generate(body: dict = Body(...)):
                         out += v
                     yield ev(k, v)
                 cleaned = clean_model_text(out)
+                if prov == "local" and ("[[TRUNCATED]]" in out or not cleaned):
+                    room = min(mtok * 3, max(mtok * 2, (eff or 8192) - _tok(sys_) - _tok(usr_) - 200))
+                    yield ev("log", f"Part {n} {'came back empty' if not cleaned else 'ran out of room'}; "
+                                    f"trying again with more room ({room:,} tokens).")
+                    out = ""
+                    async for k, v in call(sys_, usr_, room):
+                        if k == "chunk":
+                            out += v
+                        else:
+                            yield ev(k, v)
+                    cleaned = clean_model_text(out)
+                    # show the retried part in place of the cut-off one
+                    yield ev("final", (final + "\n\n" + cleaned).strip())
                 if "[[TRUNCATED]]" in out:
                     yield ev("log", f"Part {n} hit the output limit; its end may be cut.")
                 if not cleaned:
-                    raise RuntimeError(f"Part {n} came back empty. The model may be too small for this pass.")
+                    raise RuntimeError(f"Part {n} came back empty. " + (EMPTY_LOCAL if prov == "local" else
+                                       "The model may be too small for this pass."))
                 final = (final + "\n\n" + cleaned).strip()
             yield ev("final", final)
             yield ev("done")
@@ -874,6 +914,11 @@ def _split_parts(text: str, target_words: int) -> list[str]:
 SCAFFOLD = re.compile(
     r"^\s*(?:CHAPTER TEXT|PART TEXT|SELECTED PASSAGE|STORY BIBLE|PREVIOUS CHAPTER SUMMARY|POV character|CHAPTER|"
     r"TEXT (?:BEFORE|AFTER)[^:\n]*)\s*:.*$|^\s*(?:<<<|>>>)\s*$", re.M)
+
+
+EMPTY_LOCAL = ("The model used its whole output allowance without writing the edit. Thinking models (names with "
+               "r1, qwen3, reasoning or thinking) often do this; try a regular instruct model, or a smaller "
+               "context so parts are shorter.")
 
 
 def clean_model_text(t: str) -> str:

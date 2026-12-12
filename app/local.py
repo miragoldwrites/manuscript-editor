@@ -128,7 +128,15 @@ async def _stream_ollama(cfg: dict, model: str, system: str, user: str, temperat
         "stream": True,
         "options": options,
         "keep_alive": "30m",
+        # Editing doesn't need hidden reasoning, and on thinking models (qwen3, deepseek-r1, ...) it eats the whole
+        # output allowance before a word of the edit is written.
+        "think": False,
     }
+    async for piece in _ollama_request(cfg, root, body):
+        yield piece
+
+
+async def _ollama_request(cfg: dict, root: str, body: dict, retried: bool = False) -> AsyncIterator[str]:
     try:
         async with httpx.AsyncClient(timeout=_timeout(cfg)) as c:
             async with c.stream("POST", f"{root}/api/chat", json=body) as r:
@@ -139,6 +147,16 @@ async def _stream_ollama(cfg: dict, model: str, system: str, user: str, temperat
                         detail = r.json().get("error") or detail
                     except Exception:
                         pass
+                    if not retried and "think" in body and re.search(r"think", str(detail), re.I):
+                        # This model won't take the thinking switch (or needs a level): ask for the least thinking.
+                        retry = dict(body)
+                        if re.search(r"low|medium|high|level", str(detail), re.I):
+                            retry["think"] = "low"
+                        else:
+                            retry.pop("think")
+                        async for piece in _ollama_request(cfg, root, retry, retried=True):
+                            yield piece
+                        return
                     hint = ""
                     if re.search(r"memory|alloc|cuda|metal|oom", str(detail), re.I):
                         hint = (" This usually means the model plus the context window don't fit in memory. Lower "
