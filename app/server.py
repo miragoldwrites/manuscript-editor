@@ -648,9 +648,35 @@ async def generate(body: dict = Body(...)):
     async def call(sys_: str, usr_: str, mtok: int):
         """One model call. Yields ("chunk", text) and ("log", message)."""
         if prov == "local":
-            async for c in local.stream(s["local"], model, sys_, usr_, temperature, mtok, s.get("num_ctx")):
-                yield "chunk", c
-            return
+            # Run the stream in the background and send a "ping" every 10s of silence. A slow local model can
+            # think for minutes before its first word; some browsers and the desktop app's web view drop a
+            # connection that stays silent for 60s.
+            lq: asyncio.Queue = asyncio.Queue()
+
+            async def pump():
+                try:
+                    async for c in local.stream(s["local"], model, sys_, usr_, temperature, mtok, s.get("num_ctx")):
+                        await lq.put(("chunk", c))
+                    await lq.put(("end", None))
+                except Exception as e:  # noqa: BLE001 — handed to the consumer
+                    await lq.put(("exc", e))
+
+            task = asyncio.create_task(pump())
+            try:
+                while True:
+                    try:
+                        kind, val = await asyncio.wait_for(lq.get(), timeout=10)
+                    except asyncio.TimeoutError:
+                        yield "ping", ""
+                        continue
+                    if kind == "end":
+                        return
+                    if kind == "exc":
+                        raise val
+                    yield kind, val
+            finally:
+                if not task.done():
+                    task.cancel()
         # Cloud: cloud.complete() (pacing, retries, continuing cut-off replies) in a thread.
         q: asyncio.Queue = asyncio.Queue()
         loop = asyncio.get_running_loop()

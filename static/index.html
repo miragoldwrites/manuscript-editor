@@ -271,7 +271,8 @@
     <p class="muted small">Scene by scene, the chapter is edited in parts of a few hundred words, each with the text around it for continuity, then joined back together. Smaller models keep your length, plot and ending far better this way. Automatic mode asks LM Studio how much context the model was loaded with.</p>
     <h3>Local models</h3>
     <label class="inline">Ollama context window (tokens) <input type="number" id="numCtx" step="1024" style="width:110px"></label>
-    <p class="muted small">Must fit the chapter going in and the rewrite coming out. 24,576 handles chapters up to about 5,000 words. In LM Studio, set the context length when you load the model.</p>
+    <label class="inline">Local model timeout (seconds) <input type="number" id="localTimeout" min="60" step="60" style="width:110px"></label>
+    <p class="muted small">Must fit the chapter going in and the rewrite coming out. 24,576 handles chapters up to about 5,000 words. In LM Studio, set the context length when you load the model. The timeout is how long to wait for the model to start answering and between words; slower computers may need 900–1800 seconds for long chapters.</p>
     <h3>AI-isms to avoid</h3>
     <textarea id="aiIsms" rows="6"></textarea>
     <p class="muted small">One per line. Sent with every pass.</p>

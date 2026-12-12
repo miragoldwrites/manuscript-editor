@@ -1011,6 +1011,7 @@ function renderSettings() {
     if (rm) rm.onclick = async () => { await api(`/api/keys/${id}`, { method: "DELETE" }); S.settings = await api("/api/settings"); renderSettings(); };
   });
   $("#numCtx").value = s.num_ctx;
+  $("#localTimeout").value = s.local.timeout_seconds || 900;
   $("#chunkMode").value = s.chunk_mode || "auto";
   $("#aiIsms").value = (s.ai_isms || []).join("\n");
   renderRouting();
@@ -1076,7 +1077,7 @@ $("#btnSaveSettings").onclick = async () => {
     S.settings = await api("/api/settings", {
       method: "PUT",
       body: {
-        local: { preset: $("#localPreset").value, base_url: $("#localUrl").value.trim() },
+        local: { preset: $("#localPreset").value, base_url: $("#localUrl").value.trim(), timeout_seconds: Math.max(60, +$("#localTimeout").value || 900) },
         routing, num_ctx: +$("#numCtx").value || 24576, chunk_mode: $("#chunkMode").value,
         ai_isms: $("#aiIsms").value.split("\n"),
       },
