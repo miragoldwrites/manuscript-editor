@@ -68,9 +68,9 @@ def load_settings() -> dict:
         # Which model does which job. provider = "local" or a cloud provider id (anthropic, openai, google…).
         # temperature/max_tokens left empty = per-model-family defaults.
         "routing": {
-            "edit": {"provider": "local", "model": "", "temperature": None, "max_tokens": None},
-            "steam": {"provider": "local", "model": "", "temperature": 0.85, "max_tokens": None},
-            "summary": {"provider": "local", "model": "", "temperature": 0.3, "max_tokens": None},
+            "edit": {"provider": "local", "model": "", "temperature": None, "max_tokens": None, "thinking": "off"},
+            "steam": {"provider": "local", "model": "", "temperature": 0.85, "max_tokens": None, "thinking": "off"},
+            "summary": {"provider": "local", "model": "", "temperature": 0.3, "max_tokens": None, "thinking": "off"},
         },
         # Cloud call handling
         "cloud": {"pause_seconds": None, "max_retries": 5, "cloud_timeout_seconds": 600, "continue_cutoffs": 3},

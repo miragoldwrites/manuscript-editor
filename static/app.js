@@ -1022,11 +1022,14 @@ async function saveLocal() {
 }
 
 const TASKS = { edit: "Editing", steam: "Steam", summary: "Summaries" };
+// Names of local models that reason before answering (mirrors local.THINKING_MODEL)
+const THINKING_MODEL = /r1\b|deepseek-r|qwen3(?!.*instruct)|qwq|gpt-oss|magistral|phi-?4[-\w]*reasoning|reason|thinking|think\b|exaone-deep|cogito|smallthinker|marco-o1/i;
+
 function renderRouting() {
   const s = S.settings;
   const provOpts = (cur) => [`<option value="local" ${cur === "local" ? "selected" : ""}>Local (${esc(providerName("local"))})</option>`]
     .concat(S.meta.cloud.filter((c) => s.keys[c.id]?.set || c.id === cur).map((c) => `<option value="${c.id}" ${cur === c.id ? "selected" : ""}>${esc(c.name)}</option>`)).join("");
-  $("#routing").innerHTML = `<label class="check small" style="margin:0 0 6px"><input type="checkbox" id="settingsFreeOnly" ${FREE_ONLY ? "checked" : ""}> Free models only</label><div class="route"><span></span><span class="hdr">Provider</span><span class="hdr">Model</span><span class="hdr">Temp</span><span class="hdr">Max tokens</span></div>` +
+  $("#routing").innerHTML = `<label class="check small" style="margin:0 0 6px"><input type="checkbox" id="settingsFreeOnly" ${FREE_ONLY ? "checked" : ""}> Free models only</label><div class="route"><span></span><span class="hdr">Provider</span><span class="hdr">Model</span><span class="hdr">Temp</span><span class="hdr">Max tokens</span><span class="hdr" title="Local models only: how much a thinking model may reason before writing">Thinking</span></div>` +
     Object.entries(TASKS).map(([k, label]) => {
       const r = s.routing[k];
       return `<div class="route" data-route="${k}">
@@ -1035,6 +1038,7 @@ function renderRouting() {
         <div class="row gap" style="flex-wrap:nowrap"><select data-f="model" style="flex:1;min-width:0"><option value="${esc(r.model)}">${esc(r.model || "— choose —")}</option></select><button class="ghost small" data-load title="Load model list">↻</button></div>
         <input data-f="temperature" placeholder="auto" value="${r.temperature ?? ""}">
         <input data-f="max_tokens" placeholder="auto" value="${r.max_tokens ?? ""}">
+        <select data-f="thinking" title="Local models only. Off is fastest and avoids empty or cut-off edits on thinking models.">${["off", "low", "medium", "high"].map((v) => `<option value="${v}" ${(r.thinking || "off") === v ? "selected" : ""}>${v[0].toUpperCase() + v.slice(1)}</option>`).join("")}</select>
       </div><div class="muted small" data-note="${k}" style="margin:-2px 0 6px 98px"></div>`;
     }).join("");
   $$("[data-route]").forEach((row) => {
@@ -1053,10 +1057,20 @@ function renderRouting() {
         showNote();
       } catch (e) { note.innerHTML = `<span class="warn">${esc(e.message)}</span>`; }
     };
+    const thinkSel = $('[data-f="thinking"]', row);
     const showNote = () => {
       const info = modelCache[provSel.value]?.info?.[modelSel.value];
-      note.textContent = info ? info.note || "" : "";
+      let text = info ? info.note || "" : "";
+      const isLocal = provSel.value === "local";
+      thinkSel.disabled = !isLocal;
+      if (isLocal && THINKING_MODEL.test(modelSel.value || "")) {
+        const tip = task === "summary" ? "Off is plenty for summaries."
+          : "Suggested: Off for edits and steam (fastest, no empty or cut-off results). Try Low if the writing feels shallow; Medium or High are slow on most computers.";
+        text = (text ? text + " " : "") + `This looks like a thinking model. ${tip}`;
+      }
+      note.textContent = text;
     };
+    thinkSel.onchange = showNote;
     provSel.onchange = () => fill(false);
     row._fill = fill;
     modelSel.onchange = showNote;

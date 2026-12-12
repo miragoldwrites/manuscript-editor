@@ -57,23 +57,53 @@ def _timeout(cfg: dict) -> httpx.Timeout:
     return httpx.Timeout(connect=15.0, read=secs, write=120.0, pool=15.0)
 
 
+THINKING_MODEL = re.compile(r"r1\b|deepseek-r|qwen3(?!.*instruct)|qwq|gpt-oss|magistral|phi-?4[-\w]*reasoning|"
+                            r"reason|thinking|think\b|exaone-deep|cogito|smallthinker|marco-o1", re.I)
+LEVELS = ("low", "medium", "high")
+# Extra output room for the hidden reasoning when thinking is on (it counts against the same allowance).
+THINK_ROOM = {"low": 2048, "medium": 6144, "high": 12288}
+CONTINUE = ("Continue exactly where you stopped, mid-sentence if needed. Don't repeat anything you already wrote, "
+            "don't add a preamble or notes, and keep the same format.")
+
+
+def looks_like_thinking(model: str) -> bool:
+    return bool(THINKING_MODEL.search(model or ""))
+
+
+def _messages(system: str, user: str, prefix: str | None) -> list[dict]:
+    msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    if prefix:
+        msgs += [{"role": "assistant", "content": prefix}, {"role": "user", "content": CONTINUE}]
+    return msgs
+
+
 async def stream(cfg: dict, model: str, system: str, user: str, temperature: float | None,
-                 max_tokens: int, num_ctx: int | None = None) -> AsyncIterator[str]:
+                 max_tokens: int, num_ctx: int | None = None, thinking: str | None = "off",
+                 prefix: str | None = None) -> AsyncIterator[str]:
+    """Stream a reply. thinking: off | low | medium | high. prefix: text already written, to continue a reply
+    that hit the output limit."""
     if not model:
         raise LocalUnavailable("No local model chosen for this task. Pick one in Settings → Model routing.")
+    thinking = thinking if thinking in LEVELS else "off"
+    room = int(max_tokens) + THINK_ROOM.get(thinking, 0)
     if _is_ollama(cfg):
-        async for c in _stream_ollama(cfg, model, system, user, temperature, max_tokens, num_ctx):
+        async for c in _stream_ollama(cfg, model, system, user, temperature, room, num_ctx, thinking, prefix):
             yield c
         return
     base = cfg["base_url"].rstrip("/")
+    sys_text = system
+    if thinking == "off" and re.search(r"qwen3", model, re.I):
+        sys_text = system + "\n/no_think"  # Qwen3's own switch for turning thinking off
     body = {
         "model": model,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-        "max_tokens": int(max_tokens),
+        "messages": _messages(sys_text, user, prefix),
+        "max_tokens": room,
         "stream": True,
     }
     if temperature is not None:
         body["temperature"] = float(temperature)
+    if thinking in LEVELS:
+        body["reasoning_effort"] = thinking
     try:
         async with httpx.AsyncClient(timeout=_timeout(cfg)) as c:
             async with c.stream("POST", f"{base}/chat/completions", json=body, headers=_headers(cfg)) as r:
@@ -114,7 +144,8 @@ def _timed_out(cfg: dict) -> str:
 
 
 async def _stream_ollama(cfg: dict, model: str, system: str, user: str, temperature: float | None,
-                         max_tokens: int, num_ctx: int | None) -> AsyncIterator[str]:
+                         max_tokens: int, num_ctx: int | None, thinking: str = "off",
+                         prefix: str | None = None) -> AsyncIterator[str]:
     """Ollama's own /api/chat, which honors num_ctx (the OpenAI-style /v1 address ignores it and loads 4,096)."""
     root = re.sub(r"/v1/?$", "", cfg["base_url"].rstrip("/"))
     options: dict = {"num_predict": int(max_tokens)}
@@ -124,13 +155,13 @@ async def _stream_ollama(cfg: dict, model: str, system: str, user: str, temperat
         options["temperature"] = float(temperature)
     body = {
         "model": model,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        "messages": _messages(system, user, prefix),
         "stream": True,
         "options": options,
         "keep_alive": "30m",
-        # Editing doesn't need hidden reasoning, and on thinking models (qwen3, deepseek-r1, ...) it eats the whole
-        # output allowance before a word of the edit is written.
-        "think": False,
+        # Off by default: editing rarely needs hidden reasoning, and on thinking models (qwen3, deepseek-r1, ...)
+        # it can eat the whole output allowance before a word of the edit is written. gpt-oss takes a level.
+        "think": (thinking if re.search(r"gpt-oss", model, re.I) else True) if thinking in LEVELS else False,
     }
     async for piece in _ollama_request(cfg, root, body):
         yield piece

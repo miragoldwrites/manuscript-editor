@@ -64,10 +64,12 @@ def put_settings(body: dict = Body(...)):
         s["local"].update({k: loc[k] for k in ("preset", "base_url", "api_key", "timeout_seconds") if k in loc})
     for task, r in (body.get("routing") or {}).items():
         if task in s["routing"]:
-            for k in ("provider", "model", "temperature", "max_tokens"):
+            for k in ("provider", "model", "temperature", "max_tokens", "thinking"):
                 if k in r:
                     v = r[k]
-                    if k in ("temperature", "max_tokens"):
+                    if k == "thinking":
+                        v = v if v in ("off", "low", "medium", "high") else "off"
+                    elif k in ("temperature", "max_tokens"):
                         v = None if v in ("", None) else (float(v) if k == "temperature" else int(v))
                     s["routing"][task][k] = v
     if "cloud" in body:
@@ -626,6 +628,7 @@ async def generate(body: dict = Body(...)):
     grows = task == "steam" or bool(task in PASSES and PASSES[task].get("grow"))  # passes that lengthen the chapter
     purpose = "long" if (long_job or task == "steam") else "general"
     temperature = r.get("temperature")
+    thinking = (r.get("thinking") or "off") if prov == "local" else "off"
     temperature = None if temperature in ("", None) else float(temperature)
     max_tokens = r.get("max_tokens")
     if long_job:  # a rewrite must have room for the whole chapter
@@ -654,9 +657,33 @@ async def generate(body: dict = Body(...)):
             lq: asyncio.Queue = asyncio.Queue()
 
             async def pump():
+                # When a reply hits the output limit, ask the model to continue where it stopped and stitch
+                # the pieces together, so edits aren't cut off. Up to 8 continuations.
                 try:
-                    async for c in local.stream(s["local"], model, sys_, usr_, temperature, mtok, s.get("num_ctx")):
-                        await lq.put(("chunk", c))
+                    written, think_now = "", thinking
+                    for rnd in range(9):
+                        piece = ""
+                        async for c in local.stream(s["local"], model, sys_, usr_, temperature, mtok, s.get("num_ctx"),
+                                                    think_now, written or None):
+                            if "[[TRUNCATED]]" in c:
+                                piece += c
+                                continue
+                            piece += c
+                            await lq.put(("chunk", c))
+                        cut = "[[TRUNCATED]]" in piece
+                        piece = piece.replace("\n\n[[TRUNCATED]]", "").replace("[[TRUNCATED]]", "")
+                        written += piece
+                        if not cut:
+                            break
+                        if not written.strip() and think_now != "off":
+                            # all of the room went to hidden reasoning: try once more without it
+                            think_now = "off"
+                            await lq.put(("log", "The model spent its whole allowance thinking; trying again with thinking off…"))
+                            continue
+                        if not piece.strip() or rnd == 8:
+                            await lq.put(("chunk", "\n\n[[TRUNCATED]]"))
+                            break
+                        await lq.put(("log", f"Reached the output limit; continuing where it stopped ({rnd + 1})…"))
                     await lq.put(("end", None))
                 except Exception as e:  # noqa: BLE001 — handed to the consumer
                     await lq.put(("exc", e))

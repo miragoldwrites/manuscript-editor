@@ -266,7 +266,7 @@ input[type=range] { width: 100%; accent-color: var(--ember); margin-top: 6px; }
 .prov .nm { font-weight: 600; }
 .prov input { width: 100%; }
 .prov .status { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
-.route { display: grid; grid-template-columns: 90px 170px 1fr 70px 90px; gap: 8px; align-items: center; margin: 6px 0; }
+.route { display: grid; grid-template-columns: 90px 170px 1fr 70px 90px 90px; gap: 8px; align-items: center; margin: 6px 0; }
 .route .lbl { font-weight: 600; }
 .route .hdr { font-size: 11px; color: var(--muted); }
 .batch-chapters { max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 10px 0 6px; }
