@@ -323,7 +323,17 @@
 <div class="modal" id="modalRead" hidden>
   <div class="modal-card wide-card">
     <div class="modal-head"><h2 id="readTitle"></h2><button class="ghost icon" data-close>✕</button></div>
+    <p class="muted small" id="readHint" style="margin:0 0 8px">Wrong chapters? Click <b>This is a chapter heading</b> next to any real heading (like your Chapter Two line). The editor finds every heading written the same way and re-splits the whole book.</p>
     <div id="readBody" class="split-paras" style="padding-right:8px"></div>
+  </div>
+</div>
+
+<div class="modal" id="modalFindInside" hidden>
+  <div class="modal-card wide-card">
+    <div class="modal-head"><h2>Chapters found inside</h2><button class="ghost icon" data-close>✕</button></div>
+    <p class="muted small" style="margin:0 0 8px">These lines look like they start a new chapter. Tick the ones that do, then split. Each ticked line becomes that chapter's title.</p>
+    <div id="findList" class="split-paras" style="max-height:50vh"></div>
+    <div class="row gap" style="justify-content:flex-end;margin-top:12px"><button class="ghost" data-close>Cancel</button><button id="btnApplyFind">Split at ticked lines</button></div>
   </div>
 </div>
 

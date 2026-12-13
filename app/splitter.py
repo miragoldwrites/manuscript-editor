@@ -147,10 +147,14 @@ def _clean_heading(p: str) -> str:
     return _plain(re.sub(r"^\s*#{1,3}\s+", "", p)).strip()
 
 
-def split_chapters(paras: list[str], flags: list[bool], mode: str = "auto", target_words: int = 3000):
-    """Split paragraphs into chapters. Returns list of {title, pov, text}."""
+def split_chapters(paras: list[str], flags: list[bool], mode: str = "auto", target_words: int = 3000,
+                   heading_idx: list[int] | None = None):
+    """Split paragraphs into chapters. Returns list of {title, pov, text}.
+    heading_idx: use exactly these paragraphs as chapter headings (from split_by_example)."""
     if mode == "length":
         return _split_by_length(paras, target_words)
+    if heading_idx is not None:
+        return _chapters_at(paras, flags, sorted(set(heading_idx)))
 
     kinds = {i: _heading_kind(p, flags[i]) for i, p in enumerate(paras)}
     heading_idx = [i for i, k in kinds.items() if k]
@@ -175,7 +179,12 @@ def split_chapters(paras: list[str], flags: list[bool], mode: str = "auto", targ
 
     if not heading_idx:
         return _split_by_length(paras, target_words)
+    return _chapters_at(paras, flags, heading_idx)
 
+
+def _chapters_at(paras: list[str], flags: list[bool], heading_idx: list[int]):
+    if not heading_idx:
+        return [{"title": "Chapter 1", "pov": "", "text": "\n\n".join(paras)}]
     chapters = []
     front = paras[: heading_idx[0]]
     if front and word_count("\n".join(front)) > 0:
@@ -202,6 +211,70 @@ def split_chapters(paras: list[str], flags: list[bool], mode: str = "auto", targ
         body = paras[body_start:end]
         chapters.append({"title": title, "pov": pov, "text": "\n\n".join(body)})
     return chapters
+
+
+def _short_line(p: str) -> bool:
+    q = _plain(p)
+    return 0 < len(q) <= 100 and len(q.split()) <= 12 and not SCENE_BREAK.match(q)
+
+
+def heading_candidates(text: str) -> list[dict]:
+    """Lines inside a chapter that look like they might start another chapter.
+    Returns [{index, text, reason, strong}] with index = paragraph number in the chapter (never 0)."""
+    paras = [p for p in re.split(r"\n\s*\n", text) if p.strip()]
+    out = []
+    for k, p in enumerate(paras):
+        if k == 0 or not _short_line(p):
+            continue
+        q = _plain(p).strip()
+        kind = _heading_kind(q, False)
+        reason, strong = None, False
+        if kind == "strict":
+            reason, strong = "chapter heading", True
+        elif kind == "loose":
+            reason, strong = "numbered heading", True
+        elif re.match(r"^\s*(?:\S+\s+){0,2}chapter\b", q, re.I):
+            reason, strong = "mentions “chapter”", True
+        elif re.search(r"[A-Za-z]{2}", q) and q == q.upper() and not re.search(r"[.!?,;\"”]$", q):
+            reason = "short line in capitals"
+        elif re.match(r"^\s*(\*\*|__).+(\*\*|__)\s*$", p):
+            reason = "bold line on its own"
+        if reason:
+            out.append({"index": k, "text": q, "reason": reason, "strong": strong})
+    return out
+
+
+def style_pattern(example: str) -> re.Pattern | None:
+    """Learn a heading style from one example line, e.g. 'Chapter Two – The Rope' → lines starting 'Chapter'."""
+    q = _plain(re.sub(r"^\s*#{1,3}\s+", "", example or "")).strip()
+    if not q:
+        return None
+    first = q.split()[0]
+    word = re.sub(r"[^\w'’-]", "", first)
+    if re.fullmatch(_NUMWORDS, word, re.I):
+        return re.compile(rf"^\s*{_NUMWORDS}\b", re.I)
+    if re.fullmatch(r"\d{1,3}\.?", first):
+        return re.compile(r"^\s*\d{1,3}\b")
+    if re.fullmatch(r"[IVXLC]{1,7}\.?", first):
+        return re.compile(r"^\s*[IVXLC]{1,7}\b")
+    if word and re.search(r"[A-Za-z]", word):
+        return re.compile(rf"^\s*{re.escape(word)}\b", re.I)
+    return re.compile(rf"^\s*{re.escape(first)}")
+
+
+def split_by_example(paras: list[str], example: str) -> tuple[list[dict], int]:
+    """Re-split using every line written in the same style as the example heading."""
+    pat = style_pattern(example)
+    if not pat:
+        return [], 0
+    limit = max(12, len(_plain(example).split()) + 6)
+    sentence_end = re.compile(r"[.!?…][\"”’)]?\s*$")
+    allow_sentence = bool(sentence_end.search(_plain(example)))
+    idx = [i for i, p in enumerate(paras)
+           if len(p) <= 120 and len(_plain(p).split()) <= limit and pat.match(_plain(p))
+           and (allow_sentence or not sentence_end.search(_plain(p)))]
+    flags = [False] * len(paras)
+    return split_chapters(paras, flags, heading_idx=idx), len(idx)
 
 
 def _split_by_length(paras: list[str], target_words: int):

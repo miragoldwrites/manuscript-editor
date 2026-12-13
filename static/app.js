@@ -169,16 +169,21 @@ function renderSplit() {
   const warn = S.splitDraft.warning;
   $("#splitSummary").innerHTML = (warn ? `<div class="warn" style="border:1px solid #f48771;border-radius:6px;padding:8px 10px;margin-bottom:8px">⚠ ${esc(warn)}</div>` : "") +
     esc(`${chs.length} ${warn ? "sections" : "chapters"} found · ${fmt(total)} words. Rename, merge, split or delete before creating the project.`);
+  const sizes = chs.map((c) => words(c.text)).sort((a, b) => a - b);
+  const median = sizes[Math.floor(sizes.length / 2)] || 0;
+  const tooBig = (w) => chs.length > 2 && w > Math.max(median * 2, 4000);
   $("#splitList").innerHTML = chs.map((c, i) => {
     const w = words(c.text);
-    return `<div class="split-item ${w < 300 ? "tiny" : ""}" data-i="${i}">
+    const big = tooBig(w);
+    return `<div class="split-item ${w < 300 ? "tiny" : ""} ${big ? "big" : ""}" data-i="${i}">
       <div class="num">${i + 1}</div>
       <div>
         <div class="fields"><input value="${esc(c.title)}" data-f="title"><input class="pov" value="${esc(c.pov)}" placeholder="POV" data-f="pov"></div>
         <div class="preview">${esc(c.text.slice(0, 320))}</div>
-        <div class="muted small" style="margin-top:4px">${fmt(w)} words${w < 300 ? " · short: front matter or a missed split?" : ""} · <a class="link" data-a="read">Read full chapter</a></div>
+        <div class="muted small" style="margin-top:4px">${fmt(w)} words${w < 300 ? " · short: front matter or a missed split?" : ""}${big ? ` · <span class="bignote">much longer than the others: may be more than one chapter</span>` : ""} · <a class="link" data-a="read">Read full chapter</a></div>
       </div>
       <div class="acts">
+        ${big ? `<button class="small" data-a="find">Find chapters inside</button>` : ""}
         <button class="ghost small" data-a="split">Split…</button>
         <button class="ghost small" data-a="merge" ${i === chs.length - 1 ? "disabled" : ""}>Merge with next</button>
         <button class="ghost small danger" data-a="del">Delete</button>
@@ -194,9 +199,14 @@ function renderSplit() {
     const a = b.dataset.a;
     if (a === "read") {
       $("#readTitle").textContent = chs[i].title;
-      $("#readBody").innerHTML = chs[i].text.split(/\n\s*\n/).map((p) => `<p>${esc(p)}</p>`).join("");
+      $("#readHint").hidden = false;
+      $("#readBody").innerHTML = chs[i].text.split(/\n\s*\n/).map((p) =>
+        `<p class="read-para">${esc(p)}${p.length <= 120 ? `<button class="ghost small mark-head" data-head="${esc(p)}">This is a chapter heading</button>` : ""}</p>`).join("");
+      $$("#readBody [data-head]").forEach((b) => b.onclick = () => resplitByExample(b.dataset.head));
       $("#modalRead").hidden = false;
       $("#readBody").scrollTop = 0;
+    } else if (a === "find") {
+      findInside(i);
     } else if (a === "merge") {
       chs[i].text = chs[i].text + "\n\n" + chs[i + 1].text;
       chs.splice(i + 1, 1);
@@ -216,6 +226,43 @@ function renderSplit() {
       });
     }
   });
+}
+
+async function resplitByExample(example) {
+  try {
+    const r = await api("/api/split/by-example", { method: "POST", body: { example, chapters: S.splitDraft.chapters } });
+    S.splitDraft.chapters = r.chapters.map(({ title, pov, text }) => ({ title, pov, text }));
+    S.splitDraft.warning = "";
+    $("#modalRead").hidden = true;
+    renderSplit();
+    toast(`Found ${r.found} headings written like “${example.slice(0, 40)}” and re-split the book. Check the list below.`);
+  } catch (e) { fail(e); }
+}
+
+async function findInside(i) {
+  const chs = S.splitDraft.chapters;
+  let r;
+  try { r = await api("/api/split/find-inside", { method: "POST", body: { text: chs[i].text } }); } catch (e) { return fail(e); }
+  if (!r.candidates.length) {
+    return toast("No heading-like lines inside this one. Use Split… to cut it by hand, or Read full chapter → This is a chapter heading.", true);
+  }
+  $("#findList").innerHTML = r.candidates.map((c, n) =>
+    `<label class="find-row"><input type="checkbox" data-n="${n}" ${c.strong ? "checked" : ""}><span><b>${esc(c.text)}</b><br><span class="why">${esc(c.reason)} · paragraph ${c.index + 1}</span></span></label>`).join("");
+  $("#btnApplyFind").onclick = () => {
+    const picks = $$("#findList input:checked").map((b) => r.candidates[+b.dataset.n]).sort((a, b) => a.index - b.index);
+    if (!picks.length) return toast("Tick at least one line.", true);
+    const paras = chs[i].text.split(/\n\s*\n/);
+    const pieces = [{ title: chs[i].title, pov: chs[i].pov, text: paras.slice(0, picks[0].index).join("\n\n") }];
+    picks.forEach((p, n) => {
+      const end = n + 1 < picks.length ? picks[n + 1].index : paras.length;
+      pieces.push({ title: p.text, pov: "", text: paras.slice(p.index + 1, end).join("\n\n") });
+    });
+    chs.splice(i, 1, ...pieces.filter((x, n) => n === 0 || x.text.trim()));
+    $("#modalFindInside").hidden = true;
+    renderSplit();
+    toast(`Split into ${pieces.length} chapters.`);
+  };
+  $("#modalFindInside").hidden = false;
 }
 
 function openParaSplit(text, onPick) {

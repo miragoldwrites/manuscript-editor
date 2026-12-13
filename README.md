@@ -10,7 +10,8 @@ Made for working novelists, especially romance and fiction authors who write in 
 
 ## What it does
 
-- **Import** a `.docx`, `.txt` or `.md` manuscript. Chapters are found from "Chapter 1", "CHAPTER ONE" and "Prologue" headings, Word heading styles or Markdown headings. If the line after a heading is a name, it becomes the chapter's POV.
+- **Import** a `.docx`, `.txt` or `.md` manuscript. Chapters are found from headings like "Chapter 1", "CHAPTER ONE", "Prologue", "ONE", "One: Title", "1. Title" and "IV", plus Word heading styles and Markdown headings. If the line after a heading is a name, it becomes the chapter's POV.
+- **Fix chapter splits in a click:** chapters that look like several chapters stuck together are flagged, with **Find chapters inside**. Or point at one real heading and the editor finds every heading written the same way.
 - **Story bible** (genre, POV style, tense, heat ceiling, characters, allowed dynamics, hard limits, style rules) sent with every pass so the model stays on-book.
 - **Continuity:** each chapter's summary goes along with the next chapter's passes.
 - **Edit passes:** line edit, copy edit, AI-ism strip, scene breaks → transitions, remove narrator intrusion, fix misplaced modifiers and question tags, expand a chapter while staying in the scene, dramatize summarized action, developmental notes, or your own instruction. Run them on one chapter or many.
@@ -123,6 +124,19 @@ When a newer version is out, the app shows a small banner saying so. If you inst
 
 ---
 
+## Importing a book and fixing the chapters
+
+When you import a manuscript, the editor shows every chapter it found **before** it creates the project. Look over this list first. It's the easiest place to fix anything.
+
+- **Each chapter shows its word count and the start of its text.** Click **Read full chapter** to see all of it.
+- **A chapter much longer than the others is flagged in red:** "much longer than the others: may be more than one chapter." This usually means a heading was missed and two or three chapters got stuck together. Click **Find chapters inside**. The editor lists the lines inside it that look like headings, with the likely ones already ticked. Tick the right ones and click **Split at ticked lines**. Each ticked line becomes the new chapter's title.
+- **Headings in a style the editor doesn't know?** Click **Read full chapter**, hover over a real heading (your "Chapter Two" line, say) and click **This is a chapter heading**. The editor learns that style, finds every heading written the same way and re-splits the whole book. Ordinary sentences that happen to start the same way are skipped.
+- **No headings found at all?** The book is cut into pieces of about 3,000 words named **Section 1, 2, 3…**, with a warning at the top. These are *not* your chapters. Use the two tools above, or **Split…** and **Merge with next**, to fix them.
+- **Split…** cuts a chapter in two at any paragraph you pick. **Merge with next**, **Delete** and renaming work as you'd expect.
+- **Fixing it later:** after the project is created, **Chapter ▾ → Split / Merge** still works, but the import list is the quickest place.
+
+**Tip:** the editor finds chapters most reliably when each heading is on its own line ("Chapter Two" or "Chapter 2: The Rope"), not run into the first sentence with a line break.
+
 ## How to use it
 
 You can start from a whole manuscript, or click **+ Start an empty book** on the home screen and add chapters as you go.
@@ -155,10 +169,21 @@ You can start from a whole manuscript, or click **+ Start an empty book** on the
 
 ## Models: what to know
 
+**Settings → Model routing** picks a provider and model for each job (Editing, Steam, Summaries), with optional Temperature, Max tokens and **Thinking**.
+
 - **Long chapters on local models:** before a whole-chapter pass on a local model, the editor asks LM Studio how much context the model was loaded with. If the chapter won't fit, it edits the chapter in parts of a few hundred words, each with the text around it for continuity, and joins them back together. You can turn this on for every model in **Settings → Long chapters**.
 - **Length rules:** edits are told to keep the chapter's length, and steam is told to make it longer. Steam that comes back shorter gets a warning before you review it.
-- **Cloud calls** handle pacing, retries, continuing replies that hit the output limit, and each model's own settings.
-- **Local calls** stream, so you can watch the chapter being written. For Ollama, the context window setting (default 24,576) must fit the chapter going in and the rewrite coming out. In LM Studio, set the context length when you load the model.
+- **No cut-off edits:** when a reply hits the model's output limit, the editor asks the model to continue exactly where it stopped and stitches the pieces together. If a reply or scene comes back empty, it tries once more with more room. This works for cloud and local models.
+- **Cloud calls** handle pacing, retries and each model's own settings.
+- **Local calls** stream, so you can watch the chapter being written.
+- **Thinking models** (names with qwen3, r1, gpt-oss, reasoning, thinking and similar) reason silently before writing, and that reasoning uses up the same output allowance. The **Thinking** setting in Model routing controls this for local models:
+  - **Off** (default): fastest, and avoids empty or cut-off edits. Best for line edits, copy edits and steam.
+  - **Low**: a little reasoning, with extra room added for it. Try it if edits feel shallow.
+  - **Medium / High**: slow on most computers. Mainly for developmental notes.
+  The editor recognizes common thinking models by name and shows a suggestion under them. If a model spends its whole allowance thinking anyway, the editor retries with thinking off.
+- **Ollama:** the editor talks to Ollama through its own interface, so the **Ollama context window** setting (default 24,576) is really used. It must fit the chapter going in and the rewrite coming out. On a computer with 16 GB of memory or less, if Ollama runs out of memory, try 16,384 or a smaller model.
+- **LM Studio:** set the context length when you load the model. The editor reads it automatically.
+- **Slow computers:** **Settings → Local models → Local model timeout** is how long the editor waits for a local model to start answering and between words. The default is 900 seconds. Older or Intel Macs running a long chapter may need 1,800 or more. The editor keeps the connection alive while it waits, so long waits are fine.
 - **Explicit scenes:** hosted APIs generally refuse or tone down explicit content. Route **Steam** to a local model if you write open-door romance.
 - The model suggestions are rules of thumb. Test one scene before running a whole book.
 

@@ -22,7 +22,7 @@ from . import grammar as gram
 from .prompts import DEFAULT_AI_ISMS, FLAG_PHRASES, HEAT_LEVELS, PASSES, build_part, build_pass, build_steam, build_summary, system_prompt
 from . import cloud, local
 from .recommend import NOT_CHAT, assess as rec_assess, recommend as rec_recommend
-from .splitter import normalize_paragraphs, read_upload, split_chapters, word_count
+from .splitter import heading_candidates, normalize_paragraphs, read_upload, split_by_example, split_chapters, word_count
 
 ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI(title="Manuscript Editor")
@@ -188,6 +188,33 @@ async def split(file: UploadFile = File(...), mode: str = Form("auto"), target_w
                    "These are NOT your chapters. Use Split… and Merge to match your real chapters, or put each "
                    "chapter heading on its own line (e.g. \"Chapter One\") and import again.")
     return {"name": name, "chapters": chapters, "warning": warning}
+
+
+@app.post("/api/split/find-inside")
+def split_find_inside(body: dict):
+    """Lines inside one chapter that look like the start of another chapter."""
+    return {"candidates": heading_candidates(body.get("text") or "")}
+
+
+@app.post("/api/split/by-example")
+def split_example(body: dict):
+    """Re-split the whole draft at every line written like the example heading."""
+    example = (body.get("example") or "").strip()
+    paras: list[str] = []
+    for c in body.get("chapters") or []:
+        title = (c.get("title") or "").strip()
+        # Put real heading titles back in front of their text; skip names the app made up.
+        if title and not re.fullmatch(r"Front Matter|Section \d+|.* \(part \d+\)", title):
+            paras.append(title)
+        paras += [p for p in re.split(r"\n\s*\n", c.get("text") or "") if p.strip()]
+    chapters, found = split_by_example(paras, example)
+    if found < 2:
+        raise HTTPException(400, f"Only {found} line{'s' if found != 1 else ''} in the book look{'s' if found == 1 else ''} like "
+                                 f"“{example[:60]}”, so nothing was changed. Pick a heading that starts a chapter, "
+                                 "like your Chapter Two line.")
+    for c in chapters:
+        c["words"] = word_count(c["text"])
+    return {"chapters": chapters, "found": found}
 
 
 # ---------------- projects ----------------
