@@ -178,10 +178,16 @@ async def split(file: UploadFile = File(...), mode: str = Form("auto"), target_w
     if not paras:
         raise HTTPException(400, "That file has no text in it.")
     chapters = split_chapters(paras, flags, mode, target_words)
+    by_length = any(c.pop("by_length", False) for c in chapters)
     for c in chapters:
         c["words"] = word_count(c["text"])
     name = re.sub(r"\.[^.]+$", "", file.filename or "Manuscript")
-    return {"name": name, "chapters": chapters}
+    warning = ""
+    if by_length and mode != "length":
+        warning = (f"No chapter headings were found, so the book was cut into sections of about {target_words:,} words. "
+                   "These are NOT your chapters. Use Split… and Merge to match your real chapters, or put each "
+                   "chapter heading on its own line (e.g. \"Chapter One\") and import again.")
+    return {"name": name, "chapters": chapters, "warning": warning}
 
 
 # ---------------- projects ----------------

@@ -24,6 +24,18 @@ HEADING_PATTERNS = [
     re.compile(r"^\s*\d{1,3}\.?\s*$"),
 ]
 
+# Looser heading styles. These only count when a manuscript has at least 3 of them, so an ordinary line
+# like "One." or a numbered list doesn't start a chapter by accident.
+_NUMWORDS = rf"(?:{WORD_NUMS})(?:[\s-](?:{WORD_NUMS}))*"
+LOOSE_PATTERNS = [
+    # ONE / One: The Unasked Step / Twenty-Three — Title
+    re.compile(rf"^\s*{_NUMWORDS}\s*(?:[:.\-–—]\s*\S.{{0,80}})?$", re.I),
+    # 1. The Unasked Step / 12 – Title / 3: Title
+    re.compile(r"^\s*\d{1,3}\s*[.:\-–—]\s+\S.{0,80}$"),
+    # IV / XII. (capital roman numerals on their own)
+    re.compile(r"^\s*[IVXLC]{1,7}\.?\s*$"),
+]
+
 SCENE_BREAK = re.compile(r"^\s*([*#~•]\s*){1,5}$|^\s*-{3,}\s*$")
 
 
@@ -64,12 +76,22 @@ def read_upload(filename: str, data: bytes) -> tuple[list[str], list[bool]]:
         doc = docx.Document(io.BytesIO(data))
         paras, flags = [], []
         for p in doc.paragraphs:
-            t = p.text.strip()
+            t = p.text.replace("\x0b", "\n").replace("\x0c", "\n").strip()
             if not t:
                 continue
             style = (p.style.name if p.style is not None else "") or ""
             is_heading = style.lower().startswith(("heading", "title"))
-            paras.append(t)
+            # A heading and the first lines of the chapter in one paragraph, separated by line breaks
+            # (Shift+Enter, common in Google Docs exports): pull the heading out on its own.
+            lines = [l.strip() for l in t.split("\n") if l.strip()]
+            if not is_heading and len(lines) > 1 and _heading_kind(lines[0], False):
+                paras.append(lines[0])
+                flags.append(False)
+                rest = " ".join(lines[1:])
+                paras.append(rest)
+                flags.append(False)
+                continue
+            paras.append(re.sub(r"\s*\n\s*", " ", t) if not is_heading else t)
             flags.append(is_heading)
         return paras, flags
     text = data.decode("utf-8", errors="replace")
@@ -78,7 +100,7 @@ def read_upload(filename: str, data: bytes) -> tuple[list[str], list[bool]]:
     paras = []
     for para in paragraphs(normalize_paragraphs(text)):
         lines = para.split("\n")
-        if len(lines) > 1 and _is_heading(lines[0].strip(), False):
+        if len(lines) > 1 and _heading_kind(lines[0].strip(), False):
             paras.append(lines[0].strip())
             rest = "\n".join(lines[1:]).strip()
             if rest:
@@ -89,12 +111,27 @@ def read_upload(filename: str, data: bytes) -> tuple[list[str], list[bool]]:
     return paras, flags
 
 
-def _is_heading(p: str, styled: bool) -> bool:
+def _plain(p: str) -> str:
+    """Drop Markdown emphasis around a line: **Chapter Two** / _One_ → Chapter Two / One."""
+    return re.sub(r"^[\s*_]+|[\s*_]+$", "", p)
+
+
+def _heading_kind(p: str, styled: bool) -> str | None:
+    """'strict' for clear headings, 'loose' for styles that only count when there are several, else None."""
     if len(p) > 120:
-        return False
+        return None
     if styled:
-        return True
-    return any(pat.match(p) for pat in HEADING_PATTERNS)
+        return "strict"
+    q = _plain(p)
+    if any(pat.match(q) for pat in HEADING_PATTERNS):
+        return "strict"
+    if any(pat.match(q) for pat in LOOSE_PATTERNS):
+        return "loose"
+    return None
+
+
+def _is_heading(p: str, styled: bool) -> bool:
+    return _heading_kind(p, styled) is not None
 
 
 def _looks_like_subtitle(p: str) -> bool:
@@ -107,7 +144,7 @@ def _looks_like_subtitle(p: str) -> bool:
 
 
 def _clean_heading(p: str) -> str:
-    return re.sub(r"^\s*#{1,3}\s+", "", p).strip()
+    return _plain(re.sub(r"^\s*#{1,3}\s+", "", p)).strip()
 
 
 def split_chapters(paras: list[str], flags: list[bool], mode: str = "auto", target_words: int = 3000):
@@ -115,12 +152,16 @@ def split_chapters(paras: list[str], flags: list[bool], mode: str = "auto", targ
     if mode == "length":
         return _split_by_length(paras, target_words)
 
-    heading_idx = [i for i, p in enumerate(paras) if _is_heading(p, flags[i])]
-    # Bare-number headings only count if there are several of them.
+    kinds = {i: _heading_kind(p, flags[i]) for i, p in enumerate(paras)}
+    heading_idx = [i for i, k in kinds.items() if k]
+    # Bare-number and loose headings only count if there are several of them.
     bare = re.compile(r"^\s*\d{1,3}\.?\s*$")
-    bare_hits = [i for i in heading_idx if bare.match(paras[i]) and not flags[i]]
+    bare_hits = [i for i in heading_idx if bare.match(_plain(paras[i])) and not flags[i]]
     if 0 < len(bare_hits) < 3:
         heading_idx = [i for i in heading_idx if i not in bare_hits]
+    loose_hits = [i for i in heading_idx if kinds[i] == "loose"]
+    if 0 < len(loose_hits) < 3:
+        heading_idx = [i for i in heading_idx if i not in loose_hits]
 
     # Ignore a "Part" heading directly followed by a chapter heading
     # (keep the chapter heading). Also collapse consecutive headings.
@@ -176,6 +217,8 @@ def _split_by_length(paras: list[str], target_words: int):
             chapters[-1].extend(cur)
         else:
             chapters.append(cur)
+    # Named "Section", not "Chapter", so nobody mistakes a length cut for a real chapter.
     return [
-        {"title": f"Chapter {i + 1}", "pov": "", "text": "\n\n".join(c)} for i, c in enumerate(chapters)
+        {"title": f"Section {i + 1}", "pov": "", "text": "\n\n".join(c), "by_length": True}
+        for i, c in enumerate(chapters)
     ]

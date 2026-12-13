@@ -166,7 +166,9 @@ async function importFile(file) {
 function renderSplit() {
   const chs = S.splitDraft.chapters;
   const total = chs.reduce((a, c) => a + words(c.text), 0);
-  $("#splitSummary").textContent = `${chs.length} chapters found · ${fmt(total)} words. Rename, merge, split or delete before creating the project.`;
+  const warn = S.splitDraft.warning;
+  $("#splitSummary").innerHTML = (warn ? `<div class="warn" style="border:1px solid #f48771;border-radius:6px;padding:8px 10px;margin-bottom:8px">⚠ ${esc(warn)}</div>` : "") +
+    esc(`${chs.length} ${warn ? "sections" : "chapters"} found · ${fmt(total)} words. Rename, merge, split or delete before creating the project.`);
   $("#splitList").innerHTML = chs.map((c, i) => {
     const w = words(c.text);
     return `<div class="split-item ${w < 300 ? "tiny" : ""}" data-i="${i}">
