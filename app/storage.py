@@ -76,7 +76,8 @@ def load_settings() -> dict:
         "cloud": {"pause_seconds": None, "max_retries": 5, "cloud_timeout_seconds": 600, "continue_cutoffs": 3},
         "model_profiles": {},
         "num_ctx": 24576,
-        "chunk_mode": "auto",   # scene-by-scene editing when a chapter won't fit the local model
+        "chunk_mode": "auto",
+        "quotes": "keep",       # keep | curly | straight: applied to every AI result before you review it   # scene-by-scene editing when a chapter won't fit the local model
         "ai_isms": DEFAULT_AI_ISMS,
     }
     if SETTINGS.exists():
@@ -85,7 +86,7 @@ def load_settings() -> dict:
             base[k].update(saved.get(k, {}))
         for k, v in saved.get("routing", {}).items():
             base["routing"].setdefault(k, {}).update(v)
-        for k in ("num_ctx", "ai_isms", "model_profiles", "chunk_mode"):
+        for k in ("num_ctx", "ai_isms", "model_profiles", "chunk_mode", "quotes"):
             if k in saved:
                 base[k] = saved[k]
     return base

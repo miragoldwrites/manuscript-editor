@@ -575,6 +575,32 @@ $$("#tabs button").forEach((b) => b.onclick = () => {
 });
 function openTab(name) { $(`#tabs button[data-tab="${name}"]`).click(); }
 
+/* ---------------- quotes ---------------- */
+async function quotesChapter(style) {
+  if (!S.chapterId) return;
+  await saveChapter();
+  if (S.chapter.proposal && !(await ask("This chapter already has suggestions waiting. Replace them with the quote conversion?"))) return;
+  try {
+    const d = await api(`/api/projects/${S.project.id}/chapters/${S.chapterId}/quotes`, { method: "POST", body: { style } });
+    await openChapter(S.chapterId, d);
+    toast(`Every quote made ${style}. Review the changes, then apply.`);
+  } catch (e) { fail(e); }
+}
+$("#btnQuotesCurly").onclick = () => quotesChapter("curly");
+$("#btnQuotesStraight").onclick = () => quotesChapter("straight");
+$("#btnQuotesBook").onclick = async () => {
+  const style = await ask("Convert quotes in every chapter? Each changed chapter gets suggestions to review. Chapters that already have suggestions waiting are skipped. Type curly or straight:", { okLabel: "Convert", input: "curly" });
+  if (!style) return;
+  const st = String(style).trim().toLowerCase();
+  if (!["curly", "straight"].includes(st)) return toast("Type curly or straight.", true);
+  await saveChapter();
+  try {
+    const r = await api(`/api/projects/${S.project.id}/quotes`, { method: "POST", body: { style: st } });
+    await openProject(S.project.id);
+    toast(`${r.changed} chapter${r.changed === 1 ? "" : "s"} now have ${st}-quote suggestions to review${r.skipped ? ` (${r.skipped} skipped: suggestions already waiting)` : ""}.`, false, 8000);
+  } catch (e) { fail(e); }
+};
+
 /* ---------------- model lines ---------------- */
 function providerName(id) {
   if (id === "local") {
@@ -1098,6 +1124,7 @@ function renderSettings() {
   $("#numCtx").value = s.num_ctx;
   $("#localTimeout").value = s.local.timeout_seconds || 900;
   $("#chunkMode").value = s.chunk_mode || "auto";
+  $("#quoteStyle").value = s.quotes || "keep";
   $("#aiIsms").value = (s.ai_isms || []).join("\n");
   renderRouting();
 }
@@ -1177,7 +1204,7 @@ $("#btnSaveSettings").onclick = async () => {
       method: "PUT",
       body: {
         local: { preset: $("#localPreset").value, base_url: $("#localUrl").value.trim(), timeout_seconds: Math.max(60, +$("#localTimeout").value || 900) },
-        routing, num_ctx: +$("#numCtx").value || 24576, chunk_mode: $("#chunkMode").value,
+        routing, num_ctx: +$("#numCtx").value || 24576, chunk_mode: $("#chunkMode").value, quotes: $("#quoteStyle").value,
         ai_isms: $("#aiIsms").value.split("\n"),
       },
     });

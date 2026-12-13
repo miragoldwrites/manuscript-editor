@@ -187,6 +187,12 @@ You can start from a whole manuscript, or click **+ Start an empty book** on the
 - **Explicit scenes:** hosted APIs generally refuse or tone down explicit content. Route **Steam** to a local model if you write open-door romance.
 - The model suggestions are rules of thumb. Test one scene before running a whole book.
 
+## Quotes
+
+**Settings → Quotes** sets the quote style for every AI result: **Keep as the model writes them**, **Curly (smart) quotes** “ ” ‘ ’, or **Straight quotes** " '. Suggestions come back in your style, so a chapter never ends up with mixed quotes.
+
+To convert text you already have, use **Quotes: Make curly / Make straight** at the bottom of the Edit tab for one chapter, or **whole book…** for every chapter. Each converted chapter comes back as a suggestion to review, like any other edit. Apostrophes (don't, 'em, the '90s, rock 'n' roll) and nested quotes are handled too.
+
 ## Themes
 
 Click **Theme** at the top right to switch looks: **VS Code dark** (the default), **Warm dark**, **Light** and **The Forge**.

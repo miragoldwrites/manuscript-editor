@@ -22,6 +22,7 @@ from . import grammar as gram
 from .prompts import DEFAULT_AI_ISMS, FLAG_PHRASES, HEAT_LEVELS, PASSES, build_part, build_pass, build_steam, build_summary, system_prompt
 from . import cloud, local
 from .recommend import NOT_CHAT, assess as rec_assess, recommend as rec_recommend
+from . import quotes as quotes_mod
 from .splitter import heading_candidates, normalize_paragraphs, read_upload, split_by_example, split_chapters, word_count
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -78,6 +79,8 @@ def put_settings(body: dict = Body(...)):
         s["num_ctx"] = int(body["num_ctx"])
     if body.get("chunk_mode") in ("auto", "always", "never"):
         s["chunk_mode"] = body["chunk_mode"]
+    if body.get("quotes") in quotes_mod.STYLES:
+        s["quotes"] = body["quotes"]
     if "ai_isms" in body:
         s["ai_isms"] = [w.strip() for w in body["ai_isms"] if w.strip()]
     st.save_settings(s)
@@ -545,10 +548,47 @@ def make_proposal(pid: str, cid: str, body: dict = Body(...)):
     proposed = (body.get("proposed") or "").strip()
     if not proposed:
         raise HTTPException(400, "The model returned nothing to review.")
+    if not body.get("raw"):
+        proposed = quotes_mod.apply(proposed, st.load_settings().get("quotes"))
     st.set_proposal(p, cid, {"label": body.get("label", "AI pass"), "model": body.get("model", ""),
                              "created": st.now(), "base": base, "proposed": proposed})
     st.save_project(p)
     return get_chapter(pid, cid)
+
+
+@app.post("/api/projects/{pid}/chapters/{cid}/quotes")
+def convert_quotes(pid: str, cid: str, body: dict = Body(...)):
+    """Suggest this chapter with every quote made curly (or straight), for review like any other edit."""
+    style = body.get("style")
+    if style not in ("curly", "straight"):
+        raise HTTPException(400, "Choose curly or straight.")
+    p = st.load_project(pid)
+    st.find_chapter(p, cid)
+    base = st.read_text(pid, cid)
+    new = quotes_mod.apply(base, style)
+    if new == base:
+        raise HTTPException(400, f"All quotes in this chapter are already {style}.")
+    return make_proposal(pid, cid, {"proposed": new, "label": f"{style.title()} quotes", "model": "", "raw": True})
+
+
+@app.post("/api/projects/{pid}/quotes")
+def convert_quotes_book(pid: str, body: dict = Body(...)):
+    """Convert quotes in every chapter that has no suggestions waiting. Each becomes a suggestion to review."""
+    style = body.get("style")
+    if style not in ("curly", "straight"):
+        raise HTTPException(400, "Choose curly or straight.")
+    p = st.load_project(pid)
+    made, skipped = 0, 0
+    for c in p["chapters"]:
+        if st.get_proposal(pid, c["id"]):
+            skipped += 1
+            continue
+        base = st.read_text(pid, c["id"])
+        new = quotes_mod.apply(base, style)
+        if new != base:
+            make_proposal(pid, c["id"], {"proposed": new, "label": f"{style.title()} quotes", "model": "", "raw": True})
+            made += 1
+    return {"changed": made, "skipped": skipped}
 
 
 @app.post("/api/projects/{pid}/chapters/{cid}/proposal/apply")

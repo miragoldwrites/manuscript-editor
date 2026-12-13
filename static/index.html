@@ -157,6 +157,12 @@
       <button class="primary wide" id="btnRunEdit">Run on this chapter</button>
       <p class="muted small">Rewrites come back as suggestions you accept or reject paragraph by paragraph, and your current text is saved to History before any change is applied. Developmental notes go to the Notes tab.</p>
       <div class="rec" id="recEdit"></div>
+      <div class="row gap small" style="margin-top:10px;align-items:center">
+        <span class="muted">Quotes:</span>
+        <button class="ghost small" id="btnQuotesCurly" title="Suggest this chapter with curly “smart” quotes">Make curly “ ”</button>
+        <button class="ghost small" id="btnQuotesStraight" title="Suggest this chapter with straight quotes">Make straight " "</button>
+        <a class="link" id="btnQuotesBook">whole book…</a>
+      </div>
     </div>
 
     <div class="tab" data-pane="steam" hidden>
@@ -270,6 +276,15 @@
         <option value="never">Never</option>
       </select>
     </label>
+    <h3>Quotes</h3>
+    <label class="inline">Quote style for every AI result
+      <select id="quoteStyle">
+        <option value="keep">Keep as the model writes them</option>
+        <option value="curly">Curly (smart) quotes “ ” ‘ ’</option>
+        <option value="straight">Straight quotes " '</option>
+      </select>
+    </label>
+    <p class="muted small">Applied before you review a pass, so suggestions never mix quote styles. To convert a chapter you already have, use <b>Quotes</b> on the Edit tab.</p>
     <p class="muted small">Scene by scene, the chapter is edited in parts of a few hundred words, each with the text around it for continuity, then joined back together. Smaller models keep your length, plot and ending far better this way. Automatic mode asks LM Studio how much context the model was loaded with.</p>
     <h3>Local models</h3>
     <label class="inline">Ollama context window (tokens) <input type="number" id="numCtx" step="1024" style="width:110px"></label>
