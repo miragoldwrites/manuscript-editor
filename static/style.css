@@ -325,3 +325,41 @@ mark.aiism { background: rgba(255, 196, 0, 0.22); color: inherit; border-bottom:
 .report li { margin: 2px 0; }
 
 .modal.ask { z-index: 70; padding-top: 18vh; }
+
+
+/* ---------------- The Forge: ember glow, sugar-skull blacksmith (Theme button) ---------------- */
+[data-theme="forge"] {
+  --bg: #110f0e;
+  --panel: #1a1715;
+  --panel-2: #231e1a;
+  --line: #3b3029;
+  --ink: #f3e9dc;
+  --ink-2: #cdbfae;
+  --muted: #908374;
+  --accent: #ff8a2a;
+  --ember: #ff7a1a;
+  --ember-2: #d9480f;
+  --add-bg: rgba(255, 178, 56, 0.16);
+  --add-ink: #ffd08a;
+  --del-bg: rgba(214, 72, 52, 0.18);
+  --del-ink: #f0a090;
+  --paper: #15120f;
+  --paper-ink: #efe4d5;
+  --shadow: 0 10px 40px rgba(0, 0, 0, 0.55), 0 0 24px rgba(255, 122, 26, 0.06);
+}
+.forge-mark { display: none; }
+[data-theme="forge"] .forge-mark { display: inline-block; }
+[data-theme="forge"] .brand .ember { display: none; }
+.brand .forge-mark { width: 26px; height: 26px; vertical-align: -7px; margin-right: 4px;
+  filter: drop-shadow(0 0 6px rgba(255, 122, 26, .45)); }
+[data-theme="forge"] header, [data-theme="forge"] .topbar { box-shadow: inset 0 -2px 0 rgba(255, 122, 26, .35); }
+.stream-head .forge-mark { width: 34px; height: 34px; animation: forge-hammer 1.6s ease-in-out infinite; transform-origin: 30% 80%; }
+@keyframes forge-hammer { 0%, 100% { transform: rotate(0deg); } 40% { transform: rotate(-7deg); } 55% { transform: rotate(4deg); } }
+[data-theme="forge"] .stream { border-color: rgba(255, 122, 26, .55); animation: forge-glow 2.8s ease-in-out infinite; }
+@keyframes forge-glow { 0%, 100% { box-shadow: var(--shadow), 0 0 0 rgba(255, 122, 26, 0); }
+  50% { box-shadow: var(--shadow), 0 0 22px rgba(255, 122, 26, .28); } }
+.stream-flavor { display: none; padding: 6px 12px 0; color: var(--ember); font-style: italic; font-size: 13px; min-height: 18px; }
+[data-theme="forge"] .stream-flavor { display: block; }
+@media (prefers-reduced-motion: reduce) {
+  .stream-head .forge-mark, [data-theme="forge"] .stream { animation: none; }
+}

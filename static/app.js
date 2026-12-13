@@ -74,9 +74,42 @@ function setTheme(t) {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem("wf-theme", t); } catch {}
 }
-const THEMES = ["vscode", "dark", "light"];
+const THEMES = ["vscode", "dark", "light", "forge"];
+const THEME_NAMES = { vscode: "VS Code dark", dark: "Warm dark", light: "Light", forge: "The Forge 🔥" };
 try { setTheme(localStorage.getItem("wf-theme") || "vscode"); } catch { setTheme("vscode"); }
-$("#btnTheme").onclick = () => setTheme(THEMES[(THEMES.indexOf(document.documentElement.dataset.theme) + 1) % THEMES.length]);
+$("#btnTheme").onclick = () => {
+  const t = THEMES[(THEMES.indexOf(document.documentElement.dataset.theme) + 1) % THEMES.length];
+  setTheme(t);
+  toast(t === "forge" ? "Theme: The Forge 🔥  The fire's lit." : `Theme: ${THEME_NAMES[t]}`);
+};
+const isForge = () => document.documentElement.dataset.theme === "forge";
+
+/* The Forge's running commentary while a pass works (only shown in that theme) */
+const FORGE_LINES = {
+  line_edit: ["Hammering each line into shape…", "Grinding off the rough edges…", "Checking the edge against the light…"],
+  copy_edit: ["Checking every rivet…", "Tightening loose bolts in the grammar…", "Polishing out the scratches…"],
+  ai_isms: ["Skimming the slag off the prose…", "Melting down stock phrases…", "Tossing the scrap metal…"],
+  transitions: ["Welding the scenes together…", "Smoothing the seams…"],
+  intrusion: ["Tempering the narrator…", "Hammering the story back into the moment…"],
+  grammar: ["Straightening bent modifiers…", "Truing up crooked sentences…"],
+  expand: ["Drawing out the metal…", "Folding in more steel…", "Stretching it without thinning it…"],
+  dramatize: ["Pumping the bellows…", "Turning the summary into sparks…"],
+  dev_notes: ["Inspecting the blade…", "Testing the balance…", "Looking for cracks in the steel…"],
+  custom: ["Working your order at the anvil…", "Following the smith's instructions…"],
+  steam: ["Stoking the fire…", "Raising the heat…", "Working it while it's red-hot…"],
+  summary: ["Stamping the maker's mark…", "Taking notes by the forge…"],
+};
+const FORGE_ALWAYS = ["Sparks flying…", "Heating the chapter in the forge…", "The smith is hard at work…", "Keeping the coals hot…"];
+function forgeCommentary(task) {
+  const el = $("#streamFlavor");
+  if (!el) return () => {};
+  const lines = (FORGE_LINES[task] || []).concat(FORGE_ALWAYS);
+  let n = 0;
+  const say = () => { el.textContent = isForge() ? lines[n++ % lines.length] : ""; };
+  say();
+  const id = setInterval(say, 6500);
+  return () => { clearInterval(id); el.textContent = ""; };
+}
 
 /* ---------------- dropdowns & modals ---------------- */
 document.addEventListener("click", (e) => {
@@ -686,6 +719,7 @@ async function runTask(payload, label, steamCtx) {
   body.textContent = "";
   const t0 = Date.now();
   const tick = setInterval(() => ($("#streamMeta").textContent = `${Math.round((Date.now() - t0) / 1000)}s`), 1000);
+  const stopCommentary = forgeCommentary(payload.task);
   try {
     const { text, model, truncated } = await streamTask({ project_id: pid, chapter_id: cid, ...payload },
       (t) => { body.textContent = t; body.scrollTop = body.scrollHeight; },
@@ -714,7 +748,8 @@ async function runTask(payload, label, steamCtx) {
     if (S.chapterId === cid) {
       await openChapter(cid, d);
       if (kind === "notes") openTab("notes");
-      if (kind === "summary") toast("Summary saved.");
+      if (kind === "summary") toast(isForge() ? "Summary stamped and saved." : "Summary saved.");
+      else if (isForge()) toast(kind === "notes" ? "Fresh off the anvil: your notes are ready." : "Forged! Your changes are cooling on the anvil. Review them below.");
     } else {
       const i = S.project.chapters.findIndex((c) => c.id === cid);
       S.project.chapters[i] = d.chapter;
@@ -726,6 +761,7 @@ async function runTask(payload, label, steamCtx) {
     else { body.textContent += "\n\n⚠ " + e.message; fail(e); }
   } finally {
     clearInterval(tick);
+    stopCommentary();
     S.running = null;
     renderChapterList();
   }

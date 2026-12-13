@@ -187,6 +187,12 @@ You can start from a whole manuscript, or click **+ Start an empty book** on the
 - **Explicit scenes:** hosted APIs generally refuse or tone down explicit content. Route **Steam** to a local model if you write open-door romance.
 - The model suggestions are rules of thumb. Test one scene before running a whole book.
 
+## Themes
+
+Click **Theme** at the top right to switch looks: **VS Code dark** (the default), **Warm dark**, **Light** and **The Forge**.
+
+**The Forge** lights up the editor in ember orange, with a sugar-skull blacksmith keeping you company. While a pass runs, the smith hammers away and comments on the work ("Skimming the slag off the prose…", "Welding the scenes together…"), and finished edits come "fresh off the anvil." Buttons and layout stay exactly the same, and the animation turns off if your computer is set to reduce motion. Your choice is remembered.
+
 ## Your data
 
 - Your projects, keys, settings and saved prompts live in **`~/Documents/Manuscript Editor Data`**, outside the app folder, so updating or reinstalling the app never touches your work.

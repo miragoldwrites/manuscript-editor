@@ -9,7 +9,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand" id="homeLink" title="All projects"><span class="ember">◆</span> Manuscript <b>Editor</b></div>
+  <div class="brand" id="homeLink" title="All projects"><img class="forge-mark" src="/static/forge-mascot.svg" alt=""><span class="ember">◆</span> Manuscript <b>Editor</b></div>
   <div class="proj-name" id="projName"></div>
   <div class="top-actions">
     <button class="ghost" id="btnBible" hidden>Story bible</button>
@@ -23,7 +23,7 @@
       </div>
     </div>
     <button class="ghost" id="btnSettings">Settings</button>
-    <button class="ghost" id="btnTheme" title="Switch light / dark">Theme</button>
+    <button class="ghost" id="btnTheme" title="Switch theme: VS Code dark, warm dark, light, The Forge">Theme</button>
   </div>
 </header>
 
@@ -32,7 +32,7 @@
   <section class="home-grid">
     <div class="card import-card">
       <h2>Import a manuscript</h2>
-      <p class="muted">.docx, .txt or .md. Chapters are detected from headings like “Chapter 1”, “CHAPTER ONE”, “Prologue”, Word heading styles or Markdown headings. You can check and fix every split before anything is created.</p>
+      <p class="muted">.docx, .txt or .md. Chapters are detected from headings like “Chapter 1”, “CHAPTER ONE”, “One: Title”, “1. Title”, “Prologue”, Word heading styles or Markdown headings. You check every chapter before anything is created, and wrong splits can be fixed in a click.</p>
       <label class="drop" id="drop">
         <input type="file" id="fileInput" accept=".docx,.txt,.md,.markdown,.text" hidden>
         <span class="drop-big">Drop a file here</span>
@@ -211,11 +211,13 @@
 <!-- Streaming panel -->
 <div class="stream" id="stream" hidden>
   <div class="stream-head">
+    <img class="forge-mark" src="/static/forge-mascot.svg" alt="">
     <b id="streamTitle">Working…</b>
     <span class="muted small" id="streamMeta"></span>
     <div class="spacer"></div>
     <button class="ghost small danger" id="btnStop">Stop</button>
   </div>
+  <div class="stream-flavor" id="streamFlavor"></div>
   <div class="stream-body" id="streamBody"></div>
 </div>
 
