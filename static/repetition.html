@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="vscode">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repetition Report</title>
+<link rel="icon" type="image/svg+xml" href="/static/forge-mascot.svg">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  body { overflow: auto; display: block; }
+  .rr { max-width: 1280px; margin: 0 auto; padding: 20px 16px 60px; }
+  .rr h1 { font-size: 24px; margin: 4px 0; font-weight: 650; }
+  .rr h2 { overflow-wrap: anywhere; }
+  .rr h3 { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--ink); }
+  .rr .card { padding: 16px; margin-top: 14px; }
+  .rr a.back { color: var(--accent); text-decoration: none; }
+  .books { list-style: none; margin: 12px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; }
+  .books li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  .books li:last-child { border-bottom: 0; }
+  .books .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; }
+  .pick label { display: flex; gap: 10px; align-items: center; margin: 0; padding: 7px 10px; font-size: 14px; color: var(--ink); cursor: pointer; }
+  .pick label:hover { background: var(--panel-2); }
+  .pick .nm { flex: 1; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+  .bar .on { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+  .bar select { max-width: 280px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; margin-top: 12px; align-items: start; }
+  .list { border: 1px solid var(--line); border-radius: 10px; max-height: 72vh; overflow: auto; }
+  .list h3 { margin: 14px 12px 4px; color: var(--ink-2); }
+  .item { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: transparent; padding: 7px 12px; }
+  .item:hover, .item[aria-pressed=true] { background: var(--panel-2); }
+  .item .top, .bk { display: flex; justify-content: space-between; gap: 12px; }
+  .item .top span:first-child { overflow-wrap: anywhere; }
+  .num { font-variant-numeric: tabular-nums; }
+  .track { display: block; height: 6px; border-radius: 3px; background: var(--line); margin-top: 4px; }
+  .track i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+  [aria-pressed=true] .track i { background: var(--ember); }
+  .detail { border: 1px solid var(--line); border-radius: 10px; padding: 16px; scroll-margin-top: 10px; }
+  .bk { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 52px; align-items: center; width: 100%; border: 0; background: transparent; padding: 4px 6px; text-align: left; border-radius: 5px; }
+  .bk:hover, .bk[aria-pressed=true] { background: var(--panel-2); }
+  .bk .track { margin: 0; }
+  .bk span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bk .num { text-align: right; }
+  .chs { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px; }
+  .chs button { display: flex; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 5px; font-size: 13px; }
+  .chs button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chs button[aria-pressed=true] { outline: 2px solid var(--accent); }
+  .lines { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 7px; }
+  .lines li { background: var(--panel-2); border-radius: 6px; padding: 8px 11px; display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+  .lines .tx { font-family: Georgia, serif; font-size: 15px; overflow-wrap: anywhere; }
+  .lines mark { background: #f2b280; color: #111; border-radius: 3px; padding: 0 2px; }
+  progress { width: 100%; margin-top: 12px; }
+  @media (max-width: 900px) { .two, .cols { grid-template-columns: 1fr; } .list { max-height: 46vh; } }
+</style>
+</head>
+<body>
+<main class="rr">
+  <a class="back" href="/">← Back to the editor</a>
+  <h1>Repetition Report</h1>
+  <p class="muted" style="margin:0">See what repeats across a series, in each book, and in each chapter. It is counted on your own computer, so it uses no AI and nothing is sent anywhere.</p>
+
+  <section class="card" aria-label="Books">
+    <div class="row gap">
+      <input type="file" id="files" multiple accept=".docx,.txt,.md,.markdown,.text" hidden aria-label="Manuscript files">
+      <button id="btnFiles">Add files</button>
+      <button id="btnProjects">Add from my projects</button>
+      <button class="primary" id="btnRun" hidden>Make the report</button>
+      <button id="btnChange" hidden>Change books</button>
+      <button id="btnCsv" hidden>Download spreadsheet</button>
+      <span class="muted" id="summary"></span>
+    </div>
+    <p class="muted" id="hint" style="margin:10px 0 0">Add one book, or every book in a series. Each file or project counts as one book.</p>
+    <div id="picker" hidden>
+      <div class="pick" id="pickList"></div>
+      <div class="row gap"><button class="primary" id="btnAddPicked">Add</button><button class="ghost" id="btnPickAll">Select all</button><button class="ghost" id="btnPickClose">Close</button></div>
+    </div>
+    <ol class="books" id="books" hidden></ol>
+    <progress id="progress" max="100" value="0" hidden aria-label="Counting"></progress>
+  </section>
+
+  <div id="report" hidden>
+    <section class="two" aria-label="Your lists">
+      <div>
+        <label for="keep">Words to keep</label>
+        <textarea id="keep" rows="2" placeholder="coil*, scales, tasted the air"></textarea>
+        <p class="muted small" style="margin:4px 0 0">Words your character or world needs. They move to the Kept tab. A star covers every ending: coil* keeps coils, coiled and coiling.</p>
+      </div>
+      <div>
+        <label for="watch">Words to watch</label>
+        <textarea id="watch" rows="2" placeholder="shiver*, a breath I didn’t know"></textarea>
+        <p class="muted small" style="margin:4px 0 0">Your own overused words. They are counted at the top of Habits, however rare. Both lists are remembered.</p>
+      </div>
+    </section>
+    <div class="bar">
+      <div class="row" id="tabs" role="group" aria-label="What to list"></div>
+      <input type="search" id="search" placeholder="Search this list" aria-label="Search this list">
+      <select id="scope" aria-label="Rank by"></select>
+      <label class="inline"><input type="checkbox" id="per"> Per 10,000 words</label>
+    </div>
+    <div class="cols">
+      <div class="list" id="list"></div>
+      <div class="detail" id="detail"></div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast" hidden role="status"></div>
+<script src="/static/repetition-engine.js"></script>
+<script src="/static/repetition.js"></script>
+</body>
+</html>

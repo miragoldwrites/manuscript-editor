@@ -1078,15 +1078,31 @@ def update_status():
     return updates.status()
 
 
+@app.post("/api/repetition-csv")
+def repetition_csv(csv: str = Form(...)):
+    """Hands the report's spreadsheet back as a download (works in the browser and in the desktop window)."""
+    return Response(csv.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="Repetition report.csv"'})
+
+
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+
+def _page(page: str, files: tuple[str, ...]):
+    # stamp the interface files with this version, so a browser never mixes a new page with old code
+    import hashlib
+    html = (ROOT / "static" / page).read_text(encoding="utf-8")
+    for name in files:
+        digest = hashlib.md5((ROOT / "static" / name).read_bytes()).hexdigest()[:10]
+        html = html.replace(f"/static/{name}", f"/static/{name}?v={digest}")
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/")
 def index():
-    # stamp the interface files with this version, so a browser never mixes a new page with old code
-    import hashlib
-    html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    for name in ("app.js", "style.css"):
-        digest = hashlib.md5((ROOT / "static" / name).read_bytes()).hexdigest()[:10]
-        html = html.replace(f"/static/{name}", f"/static/{name}?v={digest}")
-    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
+    return _page("index.html", ("app.js", "style.css"))
+
+
+@app.get("/repetition")
+def repetition():
+    return _page("repetition.html", ("repetition-engine.js", "repetition.js", "style.css"))

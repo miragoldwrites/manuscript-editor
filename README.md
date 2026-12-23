@@ -18,6 +18,7 @@ Made for working novelists, especially romance and fiction authors who write in 
 - **Steam passes:** deepen a selected passage, insert a new beat at your cursor, or raise the heat across a whole chapter, on a 1 (Sweet) to 5 (Scorching) scale that never goes above the book's ceiling.
 - **Review screen:** tick or untick each change before applying it. It also highlights stock AI phrases the model added and warns about new character names.
 - **History:** every apply, manual edit, split and merge saves a snapshot, and your original import is always kept.
+- **Repetition report** (top right): pick one book or a whole series from your projects, or add files, and see which words, phrases and habits repeat in each book and chapter. Click a chapter to read the lines, then **Edit** to open that line in the editor. **Words to keep** are the ones your story needs; **Words to watch** are your own crutches. It is counted on your computer: no AI, no cost.
 - **Export** a manuscript-format `.docx` (Georgia, 1.5 spacing, first-line indents, chapter and POV headings, page breaks), or `.md` / `.txt`.
 - **Model picker help:** for each pass it rates the model you've chosen and suggests better fits from the models you actually have, marking which are free.
 

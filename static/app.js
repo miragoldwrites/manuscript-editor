@@ -171,6 +171,29 @@ $("#btnNewBookGo").onclick = async () => {
   } catch (e) { fail(e); }
 };
 $("#homeLink").onclick = async () => { if (await leaveChapterOk()) loadHome(); };
+$("#btnRepetition").onclick = async () => {
+  if (S.running) return toast("A pass is still running. Let it finish (or stop it) first, so its work isn't lost.", true, 6000);
+  if (await leaveChapterOk()) location.href = "/repetition";
+};
+
+/* Coming from the Repetition Report: open that chapter with the line selected. */
+async function openFromReport() {
+  let to = null;
+  try { to = JSON.parse(sessionStorage.getItem("repetition-open")); sessionStorage.removeItem("repetition-open"); } catch {}
+  if (!to) return;
+  await openProject(to.pid);
+  if (S.chapterId !== to.cid) await openChapter(to.cid);
+  // same length after straightening quotes, so positions still fit the real text
+  const plain = (s) => s.replace(/['‘’ʼ]/g, "’");
+  const ed = $("#editor"), text = plain(ed.value);
+  let at = text.indexOf(plain(to.before + to.match));
+  if (at >= 0) at += to.before.length; else at = text.indexOf(plain(to.match));
+  if (at < 0 || $("#editorWrap").hidden) return;
+  ed.focus();
+  ed.setSelectionRange(at, at);
+  ed.blur(); ed.focus(); // makes the browser scroll to the cursor
+  ed.setSelectionRange(at, at + to.match.length);
+}
 
 $("#splitMode").onchange = () => ($("#targetWrap").hidden = $("#splitMode").value !== "length");
 const drop = $("#drop");
@@ -1318,6 +1341,7 @@ $$(".saved-row").forEach((row) => {
     updateHeat();
     loadPrompts().catch(fail);
     await loadHome();
+    await openFromReport();
     const anyModel = Object.values(S.settings.routing).some((r) => r.model);
     if (!anyModel) toast("First stop: Settings, to pick the models for editing and steam.", false, 6000);
   } catch (e) { fail(e); }
