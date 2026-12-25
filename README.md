@@ -14,7 +14,7 @@ Made for working novelists, especially romance and fiction authors who write in 
 - **Fix chapter splits in a click:** chapters that look like several chapters stuck together are flagged, with **Find chapters inside**. Or point at one real heading and the editor finds every heading written the same way.
 - **Story bible** (genre, POV style, tense, heat ceiling, characters, allowed dynamics, hard limits, style rules) sent with every pass so the model stays on-book.
 - **Continuity:** each chapter's summary goes along with the next chapter's passes.
-- **Edit passes:** line edit, copy edit, AI-ism strip, scene breaks → transitions, remove narrator intrusion, fix misplaced modifiers and question tags, expand a chapter while staying in the scene, dramatize summarized action, developmental notes, or your own instruction. Run them on one chapter or many.
+- **Edit passes:** line edit, copy edit, AI-ism strip, scene breaks → transitions, remove narrator intrusion, fix misplaced modifiers and question tags, expand a chapter while staying in the scene, dramatize summarized action, put reported talk into dialogue, developmental notes, or your own instruction. Run them on one chapter or many.
 - **Steam passes:** deepen a selected passage, insert a new beat at your cursor, or raise the heat across a whole chapter, on a 1 (Sweet) to 5 (Scorching) scale that never goes above the book's ceiling.
 - **Review screen:** tick or untick each change before applying it. It also highlights stock AI phrases the model added and warns about new character names.
 - **History:** every apply, manual edit, split and merge saves a snapshot, and your original import is always kept.

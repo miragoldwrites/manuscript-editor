@@ -105,6 +105,27 @@ PASSES = {
             "for a later reveal stays kept. No scene breaks; use transitions."
         ),
     },
+    "reported_talk": {
+        "label": "Put reported talk into dialogue",
+        "kind": "rewrite",
+        "grow": "as_needed",
+        "task": (
+            "Find every place in the chapter below where the narration reports speech instead of letting the reader hear it, "
+            "and put that talk on the page as dialogue. Return the full revised chapter.\n\n"
+            "What to look for: \"they talked about the route\", \"she told him what had happened\", \"he heard two men arguing\", "
+            "\"she explained the plan\", \"he swore under his breath\", \"she muttered something about the cold\".\n\n"
+            "What this is: turning each of those into quoted lines, with a short beat between them where one helps. Usually 2 to 6 "
+            "short lines replace a report; one line is enough for something overheard, sworn or said under the breath. Remove the "
+            "sentence that reported it, so nothing is said twice. Keep each speaker's own way of talking, and keep every character "
+            "to what they know at that point. Never put two quoted paragraphs by the same speaker back to back without a beat or a "
+            "reply between them. A tag on a question says \"asked\", not \"said\".\n\n"
+            "What this is not: new facts, plans, secrets, promises or people, or a change to how anything turns out. The lines carry "
+            "only what the narration already says was talked about. Leave a report alone when it repeats something the reader already "
+            "heard, skips routine talk (greetings, orders, small talk) on purpose, covers a long stretch of time, or hides something "
+            "the narrator is keeping for later. Leave thoughts as thoughts. Everything else stays word for word. "
+            "If nothing in it needs this, return the text unchanged."
+        ),
+    },
     "grammar": {
         "label": "Fix misplaced modifiers & question tags",
         "kind": "rewrite",
@@ -223,7 +244,7 @@ def build_pass(pass_id: str, bible, ai_isms, chapter, text, prev_summary, instru
         user += f"Author's instructions for this pass (follow them): {instruction.strip()}\n\n"
     if p["kind"] == "rewrite":
         target = target_words_from(instruction) if pass_id == "expand" else 0
-        user += length_rule(_wc(text), grow=bool(p.get("grow")), target=target) + "\n\n" + OUTPUT_RULES_REWRITE + "\n\n"
+        user += length_rule(_wc(text), grow=p.get("grow") or False, target=target) + "\n\n" + OUTPUT_RULES_REWRITE + "\n\n"
     user += f"CHAPTER TEXT:\n<<<\n{text}\n>>>"
     return system_prompt(bible, ai_isms), user
 
@@ -309,7 +330,10 @@ def _wc(t: str) -> int:
     return len(re.findall(r"\b[\w'’-]+\b", t))
 
 
-def length_rule(words: int, grow: bool, target: int = 0, unit: str = "chapter") -> str:
+def length_rule(words: int, grow: bool | str, target: int = 0, unit: str = "chapter") -> str:
+    if grow == "as_needed" and not target:
+        return (f"Length: the original {unit} is about {words} words. Let the revised {unit} grow only where this pass adds "
+                f"something; never pad it to reach a length. Do not summarize, skip or cut scenes, dialogue or the ending.")
     if grow:
         want = max(int(target or 0), int(round(words * 1.25 / 50.0)) * 50, words + 150)
         return (f"Length: the original {unit} is about {words} words. The revised {unit} must be LONGER — at least {want} words. "
@@ -340,7 +364,7 @@ def _part_task_and_rules(task, bible, instruction, steam):
          .replace("full corrected chapter", "full corrected part").replace("the full chapter", "the full part")
     if instruction and instruction.strip() and task != "custom":
         t += f"\n\nAuthor's instructions for this pass (follow them): {instruction.strip()}"
-    return t, bool(p.get("grow"))
+    return t, p.get("grow") or False
 
 
 def build_part(task, bible, ai_isms, chapter, prev_summary, part, before, after, i, n,

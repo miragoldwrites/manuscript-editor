@@ -94,6 +94,7 @@ const FORGE_LINES = {
   grammar: ["Straightening bent modifiers…", "Truing up crooked sentences…"],
   expand: ["Drawing out the metal…", "Folding in more steel…", "Stretching it without thinning it…"],
   dramatize: ["Pumping the bellows…", "Turning the summary into sparks…"],
+  reported_talk: ["Letting the metal ring…", "Giving everyone at the forge a voice…"],
   dev_notes: ["Inspecting the blade…", "Testing the balance…", "Looking for cracks in the steel…"],
   custom: ["Working your order at the anvil…", "Following the smith's instructions…"],
   steam: ["Stoking the fire…", "Raising the heat…", "Working it while it's red-hot…"],

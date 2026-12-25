@@ -102,7 +102,7 @@ def assess(provider: str, model: str, task: str, mode: str, heat: int, cost: str
         openness = min(openness, 1)
 
     reasons = []
-    long_job = mode == "chapter" or task in ("line_edit", "copy_edit", "ai_isms", "transitions", "dramatize", "intrusion", "expand", "custom")
+    long_job = mode == "chapter" or task in ("line_edit", "copy_edit", "ai_isms", "transitions", "dramatize", "reported_talk", "intrusion", "expand", "custom")
     need = 7 if long_job else 6
     if task == "dev_notes":
         need = 8
